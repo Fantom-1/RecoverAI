@@ -1,0 +1,137 @@
+"""Local trace API. Provision owners through the CLI; no public registration yet."""
+import json
+import math
+import re
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Request, Response, Depends, Query
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from jsonschema import Draft202012Validator, FormatChecker
+from pydantic import BaseModel, Field
+from sqlalchemy import delete, insert, select
+
+from . import storage as s
+from .projection import project_trace
+
+schema = json.loads((Path(__file__).resolve().parents[1] / "contracts/event.schema.json").read_text(encoding="utf8"))
+validator = Draft202012Validator(schema, format_checker=FormatChecker())
+bearer = HTTPBearer(auto_error=False)
+max_body = 65536
+
+
+class Project(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    framework: str = Field(pattern=r"^[A-Za-z0-9_.:-]{1,96}$")
+
+
+def create_app(engine):
+    app = FastAPI(title="RecoverAI trace API", version="0.1.0")
+
+    def credential(auth: HTTPAuthorizationCredentials | None = Depends(bearer)):
+        if auth is None or not re.fullmatch(r"[A-Za-z0-9_-]{43}", auth.credentials):
+            raise HTTPException(401, "invalid credential")
+        return auth.credentials
+
+    def owner(key=Depends(credential)):
+        with engine.connect() as db:
+            result = db.execute(select(s.owners.c.id).where(s.owners.c.digest == s.digest(key))).scalar_one_or_none()
+        if not result:
+            raise HTTPException(403, "owner credential required")
+        return result
+
+    def project(db, pid, oid):
+        if not db.execute(select(s.projects.c.id).where(s.projects.c.id == pid,
+                                                       s.projects.c.owner == oid)).first():
+            raise HTTPException(404, "project not found")
+
+    @app.get("/health")
+    def health():
+        with engine.connect() as db:
+            if db.execute(select(s.versions.c.version)).scalars().all() != [1]:
+                raise HTTPException(503, "schema unavailable")
+        return {"status": "ok"}
+
+    @app.post("/api/projects", status_code=201)
+    def new_project(body: Project, oid=Depends(owner)):
+        row = dict(id=s.identifier(), name=body.name, framework=body.framework)
+        with engine.begin() as db:
+            db.execute(insert(s.projects).values(**row, owner=oid))
+        return row
+
+    @app.get("/api/projects")
+    def list_projects(oid=Depends(owner)):
+        with engine.connect() as db:
+            return [dict(r) for r in db.execute(select(s.projects.c.id, s.projects.c.name,
+                       s.projects.c.framework).where(s.projects.c.owner == oid)).mappings()]
+
+    @app.post("/api/projects/{pid}/tokens", status_code=201)
+    def new_token(pid: str, oid=Depends(owner)):
+        tid, key = s.identifier(), s.secret()
+        with engine.begin() as db:
+            project(db, pid, oid)
+            db.execute(insert(s.tokens).values(id=tid, project=pid, digest=s.digest(key)))
+        return {"id": tid, "token": key}
+
+    @app.delete("/api/projects/{pid}/tokens/{tid}", status_code=204)
+    def revoke(pid: str, tid: str, oid=Depends(owner)):
+        with engine.begin() as db:
+            project(db, pid, oid)
+            db.execute(delete(s.tokens).where(s.tokens.c.project == pid, s.tokens.c.id == tid))
+        return Response(status_code=204)
+
+    @app.post("/api/executions/events", status_code=201)
+    async def accept(req: Request, key=Depends(credential)):
+        raw = bytearray()
+        async for chunk in req.stream():
+            if len(raw) + len(chunk) > max_body:
+                raise HTTPException(413, "event too large")
+            raw.extend(chunk)
+        try:
+            data = json.loads(raw, parse_constant=lambda _: (_ for _ in ()).throw(ValueError()))
+            valid = validator.is_valid(data)
+            if isinstance(data, dict):
+                valid = valid and all(type(data[k]) is int and 0 <= data[k] <= 2147483647
+                    for k in data.keys() if schema["properties"].get(k, {}).get("type") == "integer")
+                valid = valid and all(type(v) != float or math.isfinite(v) for v in data.values())
+            if not valid:
+                raise ValueError()
+        except (ValueError, UnicodeError, RecursionError, OverflowError):
+            raise HTTPException(422, "invalid event")
+        # The database operation runs outside the request event loop.
+        from starlette.concurrency import run_in_threadpool
+        result = await run_in_threadpool(s.ingest, engine, data, key)
+        if result == "denied":
+            raise HTTPException(403, "project ingestion credential required")
+        if result == "conflict":
+            raise HTTPException(409, "conflicting immutable event")
+        return Response(status_code=200 if result == "duplicate" else 201)
+
+    @app.get("/api/executions")
+    def executions(project_id: str, cursor: str = "", limit: int = Query(25, ge=1, le=100),
+                   oid=Depends(owner)):
+        with engine.connect() as db:
+            project(db, project_id, oid)
+            ids = list(db.execute(select(s.events.c.execution).where(s.events.c.project == project_id,
+                      s.events.c.execution > cursor).distinct().order_by(s.events.c.execution)
+                      .limit(limit + 1)).scalars())
+        return {"items": ids[:limit], "next_cursor": ids[limit-1] if len(ids) > limit else None}
+
+    def trace(pid, eid, oid):
+        with engine.connect() as db:
+            project(db, pid, oid)
+            rows = list(db.execute(select(s.events.c.payload).where(s.events.c.project == pid,
+                         s.events.c.execution == eid).order_by(s.events.c.sequence)).scalars())
+        if not rows:
+            raise HTTPException(404, "execution not found")
+        return rows
+
+    @app.get("/api/executions/{eid}")
+    def detail(eid: str, project_id: str, oid=Depends(owner)):
+        rows = trace(project_id, eid, oid)
+        return {"events": rows, "graph": project_trace(rows)}
+
+    @app.get("/api/executions/{eid}/graph")
+    def graph(eid: str, project_id: str, oid=Depends(owner)):
+        return project_trace(trace(project_id, eid, oid))
+
+    return app

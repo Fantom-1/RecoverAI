@@ -47,3 +47,21 @@ This is a single-host prototype for a fixed graph. The effect declarations are e
 - [Contributing](CONTRIBUTING.md)
 
 Original materials use [Apache-2.0](LICENSE). Dependencies retain their respective licences.
+
+## Local trace service (development)
+
+Install the API dependencies in the same environment.
+
+```sh
+python -m pip install -r requirements-api.txt
+python -m recoverai init
+python -m recoverai owner
+python -m recoverai serve
+```
+
+Keep the printed owner token private. Open http://127.0.0.1:8765/docs for the interactive API.
+Authorize with the owner token, create a project, and issue a project-specific ingestion token.
+Use that token to post a v1 event. Switch back to the owner token to inspect the execution.
+The service binds only to loopback. Shared login, token expiry, retention and the actual worker
+connection are pending. Only send opaque IDs and bounded metadata, never raw state or credentials.
+SQLite is the local default. The CI suite also exercises PostgreSQL with a disposable database.

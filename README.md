@@ -1,29 +1,49 @@
 # RecoverAI
 
-Open-source engineering starter, Apache-2.0. This repository defines the contract for a local agent recovery tool. The agent runtime, dashboard and proposed CLI are still to be built. Do not install a similarly named package expecting this project.
+[![Recovery checks](https://github.com/Fantom-1/RecoverAI/actions/workflows/checks.yml/badge.svg)](https://github.com/Fantom-1/RecoverAI/actions/workflows/checks.yml)
 
-Read [the SRS](docs/SRS.md), then [start the first sprint](docs/SPRINT.md). Decisions ADR-001 through ADR-004 are in sections 04 and 13. The event schema is in contracts/. The example is synthetic and contains no live credentials.
+RecoverAI is a local-first experiment in human-approved recovery for AI agents. The first milestone resumes a failed LangGraph workflow from SQLite and blocks an uncertain external write.
 
-## Run the contract checks
+## Try the recovery proof
 
-Use Python 3.12 or 3.13. From this directory on Windows PowerShell run
-
-```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
-```
-
-Linux or macOS
+Use Python 3.12 or 3.13 in a fresh virtual environment. No model key, hosted service or Docker installation is required.
 
 ```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements-dev.txt
-.venv/bin/python -m unittest discover -s tests -v
+git clone https://github.com/Fantom-1/RecoverAI.git
+cd RecoverAI
+python -m venv .venv
 ```
 
-The suite checks wire shape only. The collector must separately enforce size, credential scope, redaction, ordering and idempotency. Never place secrets in identifiers. The planned end-user commands in the SRS are design targets.
+Activate the environment with `.\.venv\Scripts\Activate.ps1` on Windows PowerShell or `source .venv/bin/activate` on Linux and macOS.
 
-## Distribution
+```sh
+python -m pip install -c constraints-ci.txt -r requirements-dev.txt -r requirements-graph.txt
+python -m examples.restart start .recoverai/demo1
+python -m examples.restart resume .recoverai/demo1
+```
 
-Original materials are available under [Apache-2.0](LICENSE). Upstream software keeps its own licence. No third-party runtimes are bundled. See [contribution rules](CONTRIBUTING.md) before proposing changes.
+The first command after installation deliberately times out in B after A finishes. Review the proposed continuation in the second process. Enter **APPROVE** to resume or press Enter to reject permanently. Expect a verified value of 21 with one call to A, two to B and one to C. Repeat the resume command to see the duplicate blocked. Use a different directory for each new experiment.
+
+The demo directory contains the native checkpoint, call ledger, coordination lock and audit journal. Use only local directories created by this example. Do not load untrusted checkpoints or attach production tools.
+
+## Run all checks
+
+```sh
+python -m unittest discover -s tests -v
+```
+
+The restart test skips when LangGraph is absent. CI checks for the SQLite integration before running the suite. The order test runs a loopback HTTP supplier that commits a write and loses its response. It must still have one order after an attempted approval.
+
+## Limits
+
+This is a single-host prototype for a fixed graph. The effect declarations are explicit test assumptions. A crash after dispatch leaves a non-reclaimable record needing manual reconciliation. There is no general-purpose SDK, multi-user authentication, hosted dashboard or production recovery worker yet.
+
+## Development
+
+- [Phase checkpoints and routing](docs/CHECKPOINTS.md)
+- [First sprint](docs/SPRINT.md)
+- [Software requirements](docs/SRS.md)
+- [Canonical event schema](contracts/event.schema.json)
+- [Contributing](CONTRIBUTING.md)
+
+Original materials use [Apache-2.0](LICENSE). Dependencies retain their respective licences.

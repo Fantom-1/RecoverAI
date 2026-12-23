@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "project_id": "local",
+  "execution_id": "run1",
+  "event_id": "evt3",
+  "framework": "langgraph",
+  "framework_version": "test",
+  "workflow_version": "build1",
+  "kind": "node.failed",
+  "sequence": 3,
+  "occurred_at": "2026-12-23T10:15:00Z",
+  "node_id": "b",
+  "node_name": "lookup",
+  "attempt_id": "b1",
+  "error_code": "READ_DEADLINE",
+  "error_class": "TimeoutError",
+  "retry_count": 0
+}

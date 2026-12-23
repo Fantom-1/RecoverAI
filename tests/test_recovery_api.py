@@ -1,0 +1,142 @@
+import os
+import tempfile
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
+from dataclasses import asdict, replace
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+from sqlalchemy import delete, select, update
+from recoverai import storage as s
+from recoverai.api import create_app
+from recoverai.policy import Evidence
+from recoverai.worker import propose,recover
+
+
+class Client:
+    def __init__(self,http,rid,headers):
+        self.http,self.rid,self.headers=http,rid,headers
+
+    def post(self,action,body):
+        response=self.http.post(f"/api/recoveries/{self.rid}/{action}",headers=self.headers,json=body)
+        if response.status_code>=400:
+            raise RuntimeError(response.status_code)
+        return response.json()
+
+
+class RecoveryAPI(unittest.TestCase):
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder=Path(tmp.name)
+        self.engine=s.make_engine(os.environ.get("RECOVERAI_TEST_DATABASE",
+                                     "sqlite:///"+str(self.folder/"api.db")))
+        self.addCleanup(self.engine.dispose)
+        s.migrate(self.engine)
+        self.addCleanup(self.clean)
+        self.http=TestClient(create_app(self.engine))
+        self.addCleanup(self.http.close)
+        self.owner=self.auth(s.create_owner(self.engine)[1])
+        self.other=self.auth(s.create_owner(self.engine)[1])
+        self.pid=self.http.post("/api/projects",headers=self.owner,
+                                   json={"name":"test","framework":"langgraph"}).json()["id"]
+        self.writer=self.auth(self.http.post(f"/api/projects/{self.pid}/tokens",
+                                             headers=self.owner).json()["token"])
+        self.ev=Evidence("thread","cp1","v1",("B",),("read",),"TIMEOUT")
+        self.prepare_trace(self.ev)
+        self.register()
+
+    def clean(self):
+        with self.engine.begin() as db:
+            for table in (s.recovery_audit,s.recoveries,s.events,s.tokens,s.projects,s.owners):
+                db.execute(delete(table))
+
+    @staticmethod
+    def auth(token):
+        return {"Authorization":"Bearer "+token}
+
+    def prepare_trace(self,evidence):
+        self.eid="demo"
+        node=dict(node_id="B",node_name="B",attempt_id="b")
+        failure=dict(error_code="TIMEOUT",error_class="TimeoutError")
+        for seq,(kind,extra) in enumerate([
+            ("run.started",{}),("node.started",node),("node.failed",node|failure),
+            ("checkpoint.saved",dict(checkpoint_ref=evidence.checkpoint,thread_ref=evidence.thread)),
+            ("run.failed",failure)]):
+            e=dict(schema_version=1,event_id=f"event{seq}",project_id=self.pid,
+                   execution_id=self.eid,sequence=seq,occurred_at="2026-12-23T10:15:00Z",
+                   framework="langgraph",framework_version="1",workflow_version=evidence.build,kind=kind,**extra)
+            self.assertEqual(self.http.post("/api/executions/events",headers=self.writer,json=e).status_code,201)
+
+    def register(self):
+        res=self.http.post(f"/api/executions/{self.eid}/recovery-proposals",params={"project_id":self.pid},
+                           headers=self.owner,json=dict(thread=self.ev.thread,build=self.ev.build))
+        self.assertEqual(res.status_code,201)
+        row=res.json()
+        self.rid=row["id"]
+        self.worker=self.auth(row["worker_token"])
+        self.client=Client(self.http,self.rid,self.worker)
+
+    def request(self,action,headers=None,body=None):
+        return self.http.post(f"/api/recoveries/{self.rid}/{action}",
+                              headers=headers or self.owner,json=body)
+
+    def approved(self):
+        self.assertEqual(propose(self.client,lambda:self.ev,nullcontext)["state"],"review")
+        self.assertEqual(self.request("approve").json()["state"],"approved")
+
+    def test_full_protocol(self):
+        self.assertEqual(self.request("approve").status_code,409)
+        self.assertEqual(self.request("evidence",self.writer,asdict(self.ev)).status_code,403)
+        self.assertEqual(propose(self.client,lambda:self.ev,nullcontext)["state"],"review")
+        self.assertEqual(self.request("approve",self.other).status_code,404)
+        self.assertEqual(self.request("approve",self.worker).status_code,403)
+        self.assertEqual(self.request("approve").status_code,200)
+        calls=[]
+        self.assertEqual(recover(self.client,lambda:self.ev,lambda:calls.append("once"),
+                                 lambda _: (True,True),nullcontext)["state"],"verified")
+        with self.assertRaises(RuntimeError):
+            recover(self.client,lambda:self.ev,lambda:calls.append("twice"),lambda _: (True,True),nullcontext)
+        self.assertEqual(calls,["once"])
+        view=self.http.get(f"/api/recoveries/{self.rid}",headers=self.owner).json()
+        self.assertNotIn("worker_digest",view)
+        self.assertEqual([e["state"] for e in view["audit"]],
+                         ["registered","review","approved","dispatched","verified"])
+
+    def test_unsafe(self):
+        ev=replace(self.ev,effects=("write",))
+        self.assertEqual(propose(self.client,lambda:ev,nullcontext)["state"],"reconcile")
+        self.assertEqual(self.request("approve").status_code,409)
+
+    def test_stale(self):
+        self.approved()
+        self.assertEqual(self.client.post("claim",asdict(replace(self.ev,checkpoint="cp2")))["state"],"stale")
+        self.assertEqual(self.request("claim",self.worker,asdict(self.ev)).status_code,409)
+
+    def test_parallel_claim(self):
+        self.approved()
+        with ThreadPoolExecutor(8) as pool:
+            results=list(pool.map(lambda _:self.request("claim",self.worker,asdict(self.ev)),range(50)))
+        self.assertEqual(sum(r.status_code==200 for r in results),1)
+        winner=next(r.json() for r in results if r.status_code==200)
+        self.assertEqual(winner["state"],"dispatched")
+        self.assertEqual(self.request("reject").status_code,409)
+        self.assertEqual(self.request("report",self.worker,dict(claim=s.secret(),terminal=True,verified=True)).status_code,403)
+        # A lost claim is deliberately never reassigned.
+        self.assertEqual(self.request("claim",self.worker,asdict(self.ev)).status_code,409)
+
+    def test_expired(self):
+        self.approved()
+        with self.engine.begin() as db:
+            db.execute(update(s.recoveries).where(s.recoveries.c.id==self.rid).values(expires_at=0))
+        self.assertEqual(self.client.post("claim",asdict(self.ev))["state"],"expired")
+
+    def test_traces_must_match(self):
+        self.assertEqual(propose(self.client,lambda:replace(self.ev,checkpoint="fake"),nullcontext)["state"],"blocked")
+        self.assertEqual(self.request("approve").status_code,409)
+
+    def test_rejection(self):
+        self.approved()
+        self.assertEqual(self.request("reject").json()["state"],"rejected")
+        self.assertEqual(self.request("claim",self.worker,asdict(self.ev)).status_code,409)

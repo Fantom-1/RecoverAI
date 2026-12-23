@@ -37,9 +37,13 @@ class Callback(BaseCallbackHandler):
             self.trace.emit("node.failed", **self.nodes.pop(run_id), **error_fields(error))
 
 
-def invoke(graph, inputs, *, sink, build, config=None, **kwargs):
+def invoke(graph, inputs, *, sink, build, config=None, capture_checkpoint=False, execution_id=None, **kwargs):
     """Observe invoke with callback-list config. Does not change graph or persist raw state."""
     trace = Trace(sink,"langgraph",version("langgraph"),build)
+    if execution_id is not None:
+        if not re.fullmatch(r"[A-Za-z0-9_.:-]{1,96}",execution_id):
+            raise ValueError("execution_id must be an opaque identifier")
+        trace.base["execution_id"] = execution_id
     cfg = dict(config or {})
     callbacks = cfg.get("callbacks") or []
     if not isinstance(callbacks, list):
@@ -50,6 +54,15 @@ def invoke(graph, inputs, *, sink, build, config=None, **kwargs):
     try:
         value = graph.invoke(inputs, config=cfg, **kwargs)
     except BaseException as exc:
+        if capture_checkpoint:
+            try:
+                native = graph.get_state(config).config["configurable"]
+                thread, checkpoint = native["thread_id"], native["checkpoint_id"]
+                if all(isinstance(x,str) and re.fullmatch(r"[A-Za-z0-9_.:-]{1,96}",x)
+                       for x in (thread,checkpoint)):
+                    trace.emit("checkpoint.saved",thread_ref=thread,checkpoint_ref=checkpoint)
+            except Exception:
+                pass
         trace.emit("run.failed", **error_fields(exc))
         raise
     if isinstance(value,dict) and value.get("__interrupt__"):

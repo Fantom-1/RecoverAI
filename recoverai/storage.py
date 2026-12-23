@@ -3,8 +3,8 @@ import hashlib
 import secrets
 import uuid
 
-from sqlalchemy import (JSON, Column, ForeignKey, Integer, MetaData, String,
-                        Table, UniqueConstraint, create_engine, event, select, insert)
+from sqlalchemy import (JSON, BigInteger, Column, ForeignKey, Integer, MetaData, String,
+                        Table, UniqueConstraint, create_engine, event, select, insert, update)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.exc import IntegrityError
 
@@ -26,6 +26,25 @@ events = Table("events", metadata,
                Column("sequence", Integer, nullable=False),
                Column("payload", JSON().with_variant(JSONB, "postgresql"), nullable=False),
                UniqueConstraint("project", "execution", "sequence"))
+
+recoveries = Table("recoveries",metadata,
+    Column("id",String(96),primary_key=True),
+    Column("project",String(96),ForeignKey("projects.id"),nullable=False),
+    Column("execution",String(96),nullable=False),
+    Column("thread",String(96),nullable=False),
+    Column("build",String(96),nullable=False),
+    Column("state",String(32),nullable=False),
+    Column("worker_digest",String(64),unique=True,nullable=False),
+    Column("evidence",JSON().with_variant(JSONB,"postgresql")),
+    Column("expires_at",BigInteger),
+    Column("claim_digest",String(64)),
+    UniqueConstraint("project","thread"),UniqueConstraint("project","execution"))
+recovery_audit = Table("recovery_audit",metadata,
+    Column("sequence",Integer,primary_key=True,autoincrement=True),
+    Column("id",String(96),unique=True,nullable=False),
+    Column("recovery_id",String(96),ForeignKey("recoveries.id"),nullable=False),
+    Column("state",String(32),nullable=False),Column("at_ms",BigInteger,nullable=False))
+SCHEMA_VERSION=2
 
 
 def identifier():
@@ -54,12 +73,17 @@ def migrate(engine):
     with engine.begin() as db:
         versions.create(db, checkfirst=True)
         revision = db.execute(select(versions.c.version)).scalars().all()
+        if revision == [SCHEMA_VERSION]:
+            return
         if revision == [1]:
+            recoveries.create(db,checkfirst=True)
+            recovery_audit.create(db,checkfirst=True)
+            db.execute(update(versions).values(version=SCHEMA_VERSION))
             return
         if revision:
             raise RuntimeError("Unsupported database revision")
         metadata.create_all(db)
-        db.execute(insert(versions).values(version=1))
+        db.execute(insert(versions).values(version=SCHEMA_VERSION))
 
 
 def create_owner(engine):

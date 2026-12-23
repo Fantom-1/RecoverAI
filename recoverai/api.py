@@ -47,7 +47,7 @@ def create_app(engine):
     @app.get("/health")
     def health():
         with engine.connect() as db:
-            if db.execute(select(s.versions.c.version)).scalars().all() != [1]:
+            if db.execute(select(s.versions.c.version)).scalars().all() != [s.SCHEMA_VERSION]:
                 raise HTTPException(503, "schema unavailable")
         return {"status": "ok"}
 
@@ -139,4 +139,6 @@ def create_app(engine):
         from .diagnosis import diagnose
         return diagnose(trace(project_id, eid, oid))
 
+    from .recovery import install_routes
+    install_routes(app,engine,credential,owner,project)
     return app

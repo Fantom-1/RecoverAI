@@ -1,0 +1,2 @@
+langgraph==1.0.10
+langgraph-checkpoint-sqlite==3.0.1

@@ -134,4 +134,9 @@ def create_app(engine):
     def graph(eid: str, project_id: str, oid=Depends(owner)):
         return project_trace(trace(project_id, eid, oid))
 
+    @app.post("/api/executions/{eid}/diagnose")
+    def diagnosis(eid: str, project_id: str, oid=Depends(owner)):
+        from .diagnosis import diagnose
+        return diagnose(trace(project_id, eid, oid))
+
     return app

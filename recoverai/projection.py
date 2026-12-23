@@ -10,6 +10,8 @@ def project_trace(events):
     runtime = set()
     for expected, e in enumerate(events):
         kind = e["kind"]
+        if terminal:
+            reasons.add("event_after_terminal")
         runtime.add((e["framework"], e["framework_version"], e["workflow_version"]))
         if e["sequence"] != expected or kind == "trace.gap":
             reasons.add("event_gap")

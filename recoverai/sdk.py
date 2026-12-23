@@ -1,0 +1,79 @@
+"""Bounded best-effort event export, independent of the agent runtime."""
+import json
+import queue
+import threading
+from datetime import datetime, timezone
+from urllib.request import Request, urlopen
+from uuid import uuid4
+
+
+class EventSink:
+    def __init__(self, url, project, token, *, transport=None, capacity=1000):
+        if capacity < 1:
+            raise ValueError("capacity must be positive")
+        self.url, self.project, self.token = url, project, token
+        self.transport = transport or self._send
+        self.pending = queue.Queue(maxsize=capacity)
+        self.lock = threading.Lock()
+        self.dropped = 0
+        self.closed = False
+        self.worker = threading.Thread(target=self._drain, daemon=True)
+        self.worker.start()
+
+    def _send(self, event):
+        req = Request(self.url.rstrip("/") + "/api/executions/events",
+                      data=json.dumps(event).encode(), method="POST",
+                      headers={"Authorization":"Bearer " + self.token, "Content-Type":"application/json"})
+        with urlopen(req, timeout=2) as response:
+            if response.status not in (200, 201):
+                raise RuntimeError("collector rejected event")
+
+    def _drain(self):
+        while True:
+            try:
+                event = self.pending.get(timeout=.1)
+            except queue.Empty:
+                with self.lock:
+                    if self.closed and self.pending.empty():
+                        return
+                continue
+            try:
+                self.transport(event)
+            except Exception:
+                with self.lock:
+                    self.dropped += 1
+            finally:
+                self.pending.task_done()
+
+    def emit(self, event):
+        with self.lock:
+            if not self.closed:
+                try:
+                    self.pending.put_nowait(event)
+                    return
+                except queue.Full:
+                    pass
+            self.dropped += 1
+
+    def close(self, timeout=5):
+        with self.lock:
+            self.closed = True
+        self.worker.join(timeout)
+        return not self.worker.is_alive()
+
+
+class Trace:
+    def __init__(self, sink, framework, version, build):
+        self.sink = sink
+        self.base = dict(schema_version=1, project_id=sink.project, execution_id=uuid4().hex,
+                         framework=framework, framework_version=version, workflow_version=build)
+        self.sequence = 0
+        self.lock = threading.Lock()
+
+    def emit(self, kind, **fields):
+        with self.lock:
+            event = dict(self.base, event_id=uuid4().hex, sequence=self.sequence,
+                         occurred_at=datetime.now(timezone.utc).isoformat().replace("+00:00","Z"),
+                         kind=kind, **fields)
+            self.sequence += 1
+            self.sink.emit(event)

@@ -86,6 +86,12 @@ class TraceAPI(unittest.TestCase):
         self.assertTrue(g["complete"])
         self.assertEqual(g["nodes"][0]["status"],"failed")
         self.assertFalse(g["recoverable"])
+        diagnosis = self.client.post("/api/executions/demo/diagnose", headers=self.owner,
+                                     params={"project_id":self.pid}).json()
+        self.assertEqual(diagnosis["failure_type"],"TIMEOUT")
+        self.assertEqual(diagnosis["evidence"],["ev2"])
+        self.assertEqual(self.client.post("/api/executions/demo/diagnose", headers=self.other,
+                                          params={"project_id":self.pid}).status_code,404)
         self.assertEqual(self.client.get("/api/executions",headers=self.owner,
                          params={"project_id":self.pid}).json()["items"],["demo"])
 

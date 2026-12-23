@@ -65,3 +65,25 @@ Use that token to post a v1 event. Switch back to the owner token to inspect the
 The service binds only to loopback. Shared login, token expiry, retention and the actual worker
 connection are pending. Only send opaque IDs and bounded metadata, never raw state or credentials.
 SQLite is the local default. The CI suite also exercises PostgreSQL with a disposable database.
+
+## Observe an existing LangGraph invocation
+
+Use the project ingestion token from the local API, and choose a non-secret build ID.
+
+```python
+from recoverai.sdk import EventSink
+from recoverai.langgraph_adapter import invoke
+
+sink = EventSink("http://127.0.0.1:8765", project_id, ingestion_token)
+try:
+    result = invoke(graph, inputs, sink=sink, build="v1", config=config)
+finally:
+    sink.close()
+```
+
+The experimental adapter supports synchronous invoke with callback lists. Export is best effort
+and bounded; lost events are visible as gaps or incomplete runs. Check sink.dropped at shutdown.
+The adapter records names of graph nodes and typed failure categories, never state or exception
+messages. Use non-sensitive static names. Dependency inference, async/streaming integration,
+checkpoint references, recovery registration and persistent diagnosis remain pending.
+The diagnosis endpoint returns rule matches and evidence IDs, with no execution permission.

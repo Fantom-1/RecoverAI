@@ -1,6 +1,6 @@
 """Persistent, scoped recovery protocol. The native worker owns execution."""
 import time
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
@@ -18,7 +18,7 @@ class NativeEvidence(BaseModel):
     thread: str = Field(pattern=r"^[A-Za-z0-9_.:-]{1,96}$")
     checkpoint: str = Field(pattern=r"^[A-Za-z0-9_.:-]{1,96}$")
     build: str = Field(pattern=r"^[A-Za-z0-9_.:-]{1,96}$")
-    pending: list[str] = Field(min_length=1, max_length=64)
+    pending: list[Annotated[str,Field(pattern=r"^[A-Za-z0-9_.:-]{1,96}$")]] = Field(min_length=1, max_length=64)
     effects: list[Literal["read", "write", "unknown"]] = Field(max_length=64)
     failure: Literal["TIMEOUT", "UNKNOWN", "INTERRUPT"]
     complete: bool

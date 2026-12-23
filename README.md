@@ -62,8 +62,7 @@ python -m recoverai serve
 Keep the printed owner token private. Open http://127.0.0.1:8765/docs for the interactive API.
 Authorize with the owner token, create a project, and issue a project-specific ingestion token.
 Use that token to post a v1 event. Switch back to the owner token to inspect the execution.
-The service binds only to loopback. Shared login, token expiry, retention and the actual worker
-connection are pending. Only send opaque IDs and bounded metadata, never raw state or credentials.
+The service binds only to loopback. Shared login, token expiry and retention are pending. Only send opaque IDs and bounded metadata, never raw state or credentials.
 SQLite is the local default. The CI suite also exercises PostgreSQL with a disposable database.
 
 ## Observe an existing LangGraph invocation
@@ -85,5 +84,42 @@ The experimental adapter supports synchronous invoke with callback lists. Export
 and bounded; lost events are visible as gaps or incomplete runs. Check sink.dropped at shutdown.
 The adapter records names of graph nodes and typed failure categories, never state or exception
 messages. Use non-sensitive static names. Dependency inference, async/streaming integration,
-checkpoint references, recovery registration and persistent diagnosis remain pending.
+persistent diagnosis remain pending. Native checkpoint references are available by opt-in.
 The diagnosis endpoint returns rule matches and evidence IDs, with no execution permission.
+
+## End-to-end local recovery demo
+
+With graph and API dependencies installed, first run the following in one terminal.
+
+```sh
+python -m recoverai init
+python -m recoverai owner
+python -m recoverai serve
+```
+
+Keep the owner token private. In a second terminal run:
+
+```sh
+python -m examples.api_demo start .recoverai/demo2
+```
+
+Enter the owner token when prompted. The example records an actual failure and registers a
+worker with a matching native checkpoint. Keep the printed recovery ID and worker token private.
+Visit http://127.0.0.1:8765, connect using the owner token, select the Recovery demo project
+and the demo execution. Review the pending node and read-only effect declarations, then approve.
+
+```sh
+python -m examples.api_demo resume .recoverai/demo2
+```
+
+Enter the recovery ID and worker token. The worker reopens persisted native state under the
+same application lock, checks the approved evidence and resumes. Refresh the dashboard to
+see the audit history and verified result. A rejected or already dispatched proposal cannot run.
+Use a new directory for each demonstration.
+
+The local dashboard is a dependency-free HTML/CSS/JS preview. The worker uses trusted,
+developer-registered callbacks and all original invocations must share the native thread lock.
+The API deliberately allows only one recovery registration per project/thread, never automatically
+reassigns a dispatched command, and stores only a scoped worker-token hash and claim hash.
+A worker lost after dispatch requires manual reconciliation. Full production worker orchestration,
+child trace linkage, multiple recovery revisions, and broader framework support remain open.

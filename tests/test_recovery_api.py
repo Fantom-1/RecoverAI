@@ -140,3 +140,24 @@ class RecoveryAPI(unittest.TestCase):
         self.approved()
         self.assertEqual(self.request("reject").json()["state"],"rejected")
         self.assertEqual(self.request("claim",self.worker,asdict(self.ev)).status_code,409)
+
+    def test_unverified_and_lost_dispatch(self):
+        self.approved()
+        calls=[]
+        result=recover(self.client,lambda:self.ev,lambda:calls.append("once"),
+                       lambda _: (True,False),nullcontext)
+        self.assertEqual(result["state"],"unresolved")
+        with self.assertRaises(RuntimeError):
+            recover(self.client,lambda:self.ev,lambda:calls.append("twice"),lambda _: (True,True),nullcontext)
+        self.assertEqual(calls,["once"])
+
+    def test_migration_from_revision_one(self):
+        with self.engine.begin() as db:
+            s.recovery_audit.drop(db)
+            s.recoveries.drop(db)
+            db.execute(update(s.versions).values(version=1))
+        s.migrate(self.engine)
+        s.migrate(self.engine)
+        self.assertEqual(self.http.get("/health").json(),{"status":"ok"})
+        self.assertEqual(self.http.get("/api/projects",headers=self.owner).json()[0]["id"],self.pid)
+        self.register()

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RecoverAI | Execution workspace</title>
+<link rel="stylesheet" href="/assets/style.css">
+<script src="/assets/app.js" defer></script>
+</head>
+<body>
+<header><a href="/" class="brand"><span class="mark">R</span> RecoverAI</a><span class="env"><i></i> Local workspace</span><a href="/docs">API docs</a><button id="logout" hidden>Disconnect</button></header>
+<main>
+<section id="login" class="login card">
+<h1>Connect your workspace</h1><p class="muted">Enter the owner token printed by the RecoverAI CLI. It stays in memory for this session.</p>
+<form id="loginForm"><label for="key">Owner token</label><input id="key" type="password" required autocomplete="off" spellcheck="false"><button class="primary">Connect</button></form>
+<p id="loginError" role="alert"></p>
+</section>
+<section id="workspace" hidden>
+<div class="heading"><div><h1>Executions</h1><p class="muted">Inspect agent failures and review checkpoint recovery.</p></div><button id="refresh">Refresh</button></div>
+<div id="notice" role="status" aria-live="polite"></div>
+<div class="layout">
+<aside class="card sidebar">
+<h2>Project</h2><label for="projects" class="sr">Select project</label><select id="projects"></select>
+<details><summary>New project</summary><form id="createProject"><label for="projectName">Project name</label><input id="projectName" required maxlength="120"><button>Create project</button></form></details>
+<button id="issueToken">Create ingestion token</button>
+<div id="tokenOutput"></div>
+<hr><h2>Runs</h2><ul id="runs"></ul><button id="more" hidden>Load more</button>
+</aside>
+<section class="detail">
+<div class="card" id="empty"><h2>Select an execution</h2><p class="muted">Agent runs appear here after the SDK sends events.</p></div>
+<div id="detail" hidden>
+<section class="card"><div class="heading"><div><span class="eyebrow">Execution</span><h2 id="runTitle"></h2></div><span id="runStatus" class="status"></span></div>
+<div class="metrics"><div><span>Attempts</span><strong id="count">–</strong></div><div><span>Trace integrity</span><strong id="integrity">–</strong></div><div><span>Checkpoint</span><strong id="checkpoint">–</strong></div></div>
+<p id="issues" class="muted"></p></section>
+<section class="card"><h2>Execution graph</h2><p class="muted">Observed attempts in execution order. Dependency links appear when supplied by the adapter.</p><ol id="nodes" class="nodes"></ol></section>
+<section class="card"><h2>Diagnosis</h2><div id="diagnosis"></div></section>
+<section class="card"><h2>Recovery</h2><div id="recovery"></div>
+<form id="register"><p class="muted">Register the application's existing native thread and workflow build. A worker must provide matching evidence before approval is available.</p><div class="fields"><label>Thread ID<input id="thread" required maxlength="96"></label><label>Build ID<input id="build" required maxlength="96"></label></div><button>Register recovery worker</button></form>
+<div id="workerOutput"></div></section>
+<section class="card"><details><summary>Event timeline</summary><div id="events"></div></details></section>
+</div>
+</section>
+</div>
+</section>
+</main>
+<footer>RecoverAI • Development preview • Apache-2.0</footer>
+</body>
+</html>

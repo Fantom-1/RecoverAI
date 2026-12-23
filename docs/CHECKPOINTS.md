@@ -30,3 +30,12 @@ A red check blocks promotion. Capture the failing SHA, environment and smallest 
 ## Recorded proof
 
 [Run 1](https://github.com/Fantom-1/RecoverAI/actions/runs/51334279698) at 86efb62 passed 18 tests on Ubuntu with Python 3.12 and 3.13. Both jobs installed the same package versions recorded in constraints-ci.txt. These are version constraints for the proof, not a cross-platform hash lock. Multi-worker fencing, production credential handling and the full release suite are pending.
+
+## API recovery checkpoint
+
+[CI run](https://github.com/Fantom-1/RecoverAI/actions/runs/51344044559) at 4ce6eef passed the
+35-test suite and 12 API checks on each Python version. The native integration reproduces a
+real LangGraph timeout, exports checkpoint references, requires an owner approval, reopens
+the checkpoint and verifies the value 21 and node counts 1/2/1. The database enforces
+one dispatch across concurrent claims. No automatic claim reassignment is implemented.
+Production fencing across independently hosted invocations and kill-process tests remain pending.

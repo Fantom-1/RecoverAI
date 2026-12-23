@@ -141,4 +141,14 @@ def create_app(engine):
 
     from .recovery import install_routes
     install_routes(app,engine,credential,owner,project)
+    from fastapi.responses import FileResponse
+    from fastapi.staticfiles import StaticFiles
+    web = Path(__file__).with_name("web")
+    app.mount("/assets",StaticFiles(directory=web),name="assets")
+
+    @app.get("/",include_in_schema=False)
+    def dashboard():
+        return FileResponse(web / "index.html",headers={
+            "Content-Security-Policy":"default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+            "Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})
     return app

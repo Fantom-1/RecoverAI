@@ -146,3 +146,28 @@ publish events for that child only, using the same project and workflow build. P
 credentials cannot publish to a reserved child. The dashboard links the original failure with
 the resumed trace and displays its completeness separately from native application verification.
 Older recovery records remain readable after `recoverai init` upgrades the database to revision 3.
+
+### Observe another Python agent framework
+
+The framework-neutral observer needs no framework dependency. Wrap existing synchronous calls
+and supply explicit attempt relationships:
+
+```python
+from recoverai.observe import observe
+from recoverai.sdk import EventSink
+
+sink = EventSink("http://127.0.0.1:8765", project_id, ingestion_token)
+try:
+    with observe(sink, framework="custom", build="v1") as run:
+        with run.step("retrieve") as retrieval:
+            documents = retrieve()
+        with run.step("reason", depends_on=[retrieval]):
+            result = reason(documents)
+finally:
+    sink.close()
+```
+
+This is an observation-only integration point for custom Python workflows and framework
+wrappers. It preserves application exceptions, exports no raw inputs or outputs, and never
+authorizes native replay. Use only non-sensitive static identifiers. LangGraph remains the
+sole tested native recovery adapter.

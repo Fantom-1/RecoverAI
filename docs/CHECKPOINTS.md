@@ -39,3 +39,44 @@ real LangGraph timeout, exports checkpoint references, requires an owner approva
 the checkpoint and verifies the value 21 and node counts 1/2/1. The database enforces
 one dispatch across concurrent claims. No automatic claim reassignment is implemented.
 Production fencing across independently hosted invocations and kill-process tests remain pending.
+
+
+## Release preparation checkpoint
+
+The OTLP/HTTP JSON bridge adds observation-only imports under a reserved execution namespace.
+It stores opaque IDs, timestamps and numeric status without span content. Recovery is blocked.
+Process-exit tests terminate a claimed worker before and after a durable test action. A
+replacement process must receive a conflict and the ledger must contain at most one action.
+This demonstrates fail-closed dispatch; it does not prove safe automatic reconciliation.
+
+Reproduce the synthetic local timing benchmark:
+
+```sh
+python -m benchmarks.benchmark --count 300
+```
+
+The 24 Dec 2026 Windows Python 3.13.9 run produced:
+- Observed step enqueue p50 36.8 us, p95 57.4 us
+- Queue close/drain 114.38 ms (602 total events)
+- In-process HTTP/SQLite ingest p50 8.396 ms, p95 10.737 ms
+- Sequential ingestion 114.79 events/s
+
+These measurements use synthetic work and in-process TestClient requests. They do not
+represent production network throughput or end-to-end recovery time. LangGraph was not
+installed in that local environment; the CI benchmark additionally measures native resume.
+
+## Remaining release gates in priority order
+
+|Gate|Acceptance evidence|Status|
+|---|---|---|
+|Reproducible deployment|Fresh-machine Docker Compose start, migration and persistence across restart|Pending|
+|Plug-and-play onboarding|One command setup, secure owner/ingestion credential handling and five independent user trials|Pending|
+|Crash reconciliation|Explicit unresolved state on process loss, native state comparison and auditable operator resolution|Pending|
+|Security|Project isolation, token lifecycle, rate limits, retention/deletion, malicious payload tests and dependency review|Partial|
+|OTLP compatibility|Real exporter/collector integration, documented protobuf/compression support or explicit JSON-only limit|Partial|
+|Second native framework|Adapter conformance, checkpoint identity, safe action policy and end-to-end proof|Pending|
+|Recovery benchmark|Repeat runs over failure fixtures with recovery latency, recomputation, cost and safe-refusal rates|Partial|
+|Release|All gates reviewed, docs and examples, SBOM/licences, versioned wheel and tagged release|Pending|
+
+No automatic retry of an uncertain dispatch is allowed. Release readiness is based on the
+acceptance evidence, not the number of commits or tests.

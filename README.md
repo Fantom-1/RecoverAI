@@ -194,3 +194,12 @@ Batches are capped at 1 MiB and 256 spans, and conflicting span replays roll bac
 the batch. Protobuf, gRPC, compression and live exporter compatibility are pending.
 Run `recoverai init` before serving to upgrade existing databases to revision 4.
 The bridge follows the JSON subset described in the [OTLP specification](https://opentelemetry.io/docs/specs/otlp/).
+
+
+## Performance and crash tests
+
+Run `python -m benchmarks.benchmark --count 300` for a JSON timing baseline.
+The benchmark measures bounded SDK enqueue overhead, sequential API ingestion and (when
+LangGraph is installed) native checkpoint resume. See [delivery checkpoints](docs/CHECKPOINTS.md)
+for measured results and limitations. CI also kills test worker processes before and after
+a durable test action to verify that dispatched recovery is never automatically reassigned.

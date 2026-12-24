@@ -1,4 +1,7 @@
 import os
+import json
+import sys
+import subprocess
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -193,3 +196,69 @@ class RecoveryAPI(unittest.TestCase):
         s.migrate(self.engine)
         self.approved()
         self.assertTrue(self.client.post("claim",asdict(self.ev))["child_execution"])
+
+
+    def simulate_crash(self,stage):
+        self.approved()
+        data=dict(url=self.engine.url.render_as_string(hide_password=False),rid=self.rid,
+                  headers=self.worker,evidence=asdict(self.ev),stage=stage,folder=str(self.folder))
+        script=r'''
+import json,sys,os,sqlite3
+from pathlib import Path
+from contextlib import closing,contextmanager
+from fastapi.testclient import TestClient
+from recoverai import storage as s
+from recoverai.api import create_app
+from recoverai.policy import Evidence
+from recoverai.worker import recover
+
+data=json.load(sys.stdin)
+engine=s.make_engine(data["url"])
+http=TestClient(create_app(engine))
+folder=Path(data["folder"])
+ev=Evidence(**(data["evidence"]|{"pending":tuple(data["evidence"]["pending"]),
+                               "effects":tuple(data["evidence"]["effects"])}))
+class Client:
+    def post(self,action,body):
+        res=http.post(f"/api/recoveries/{data['rid']}/{action}",headers=data["headers"],json=body)
+        if res.status_code==409:
+            sys.exit(41)
+        res.raise_for_status()
+        return res.json()
+@contextmanager
+def lock():
+    with closing(sqlite3.connect(folder/"crash-lock.db")) as db:
+        db.execute("BEGIN IMMEDIATE")
+        yield
+def resume():
+    if data["stage"]=="before":
+        os._exit(73)
+    with closing(sqlite3.connect(folder/"crash-ledger.db")) as db,db:
+        db.execute("CREATE TABLE IF NOT EXISTS ledger(id INTEGER)")
+        db.execute("INSERT INTO ledger VALUES(1)")
+    os._exit(73)
+recover(Client(),lambda:ev,resume,lambda _: (True,True),lock)
+'''
+        first=subprocess.run([sys.executable,"-c",script],input=json.dumps(data),text=True,
+                             capture_output=True,timeout=30)
+        self.assertEqual(first.returncode,73,first.stderr)
+        plan=self.http.get(f"/api/recoveries/{self.rid}",headers=self.owner).json()
+        self.assertEqual(plan["state"],"dispatched")
+        self.assertEqual([x["state"] for x in plan["audit"]].count("dispatched"),1)
+        second=subprocess.run([sys.executable,"-c",script],input=json.dumps(data),text=True,
+                              capture_output=True,timeout=30)
+        self.assertEqual(second.returncode,41,second.stderr)
+        ledger=self.folder/"crash-ledger.db"
+        if stage=="before":
+            self.assertFalse(ledger.exists())
+        else:
+            import sqlite3
+            from contextlib import closing
+            with closing(sqlite3.connect(ledger)) as db:
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM ledger").fetchone()[0],1)
+
+    def test_worker_crash_before_native_action(self):
+        self.simulate_crash("before")
+
+    def test_worker_crash_after_native_action(self):
+        self.simulate_crash("after")

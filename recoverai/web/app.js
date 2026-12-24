@@ -52,7 +52,12 @@ async function loadRun(){
  $("count").textContent=data.graph.nodes.length;
  $("integrity").textContent=data.graph.complete?"Complete":"Incomplete";
  $("checkpoint").textContent=data.graph.checkpoints.length?"Available":"Unavailable";
- $("issues").textContent=data.graph.issues.join(" Â· ");
+ $("issues").textContent=data.graph.issues.join(" · ");
+ const lineage=$("lineage");
+ lineage.replaceChildren();
+ if(data.lineage?.parent){
+   lineage.append(button("Original failed run",()=>choose(data.lineage.parent.execution)));
+ }
  $("nodes").replaceChildren();
  for(const n of data.graph.nodes){const li=el("li");const line=el("div","","nodeLine");
  line.append(el("strong",n.node_name),status(n.status));li.append(line,el("small",n.attempt_id,"muted"));
@@ -72,8 +77,8 @@ async function loadRun(){
    $("recovery").append(status(plan.state));
    const dl=el("dl","","evidence");
    for(const [label,value] of Object.entries({"Thread":plan.thread,"Build":plan.build,
-     "Checkpoint":plan.evidence?.checkpoint||"Awaiting worker","Pending":plan.evidence?.pending?.join(", ")||"â€”",
-     "Effects":plan.evidence?.effects?.join(", ")||"â€”"})){dl.append(el("dt",label),el("dd",value));}
+     "Checkpoint":plan.evidence?.checkpoint||"Awaiting worker","Pending":plan.evidence?.pending?.join(", ")||"—",
+     "Effects":plan.evidence?.effects?.join(", ")||"—"})){dl.append(el("dt",label),el("dd",value));}
    $("recovery").append(dl);
    if(plan.state==="review"&&plan.expires_at*1000>Date.now()){
      const actions=el("div","","actions");
@@ -92,7 +97,7 @@ async function loadRun(){
      if(trace)$("recovery").append(button("Inspect recovered execution",()=>choose(plan.child_execution)));
    }
    $("recovery").append(el("h3","Audit history"));
-   for(const entry of plan.audit)$("recovery").append(el("p",new Date(entry.at_ms).toLocaleString()+" Â· "+entry.state,"muted"));
+   for(const entry of plan.audit)$("recovery").append(el("p",new Date(entry.at_ms).toLocaleString()+" · "+entry.state,"muted"));
  }
  document.querySelectorAll("#runs button").forEach(b=>b.classList.toggle("selected",b.dataset.id===id));
 }
@@ -103,10 +108,10 @@ $("logout").onclick=()=>location.reload();
 $("projects").onchange=()=>guard(async()=>{project=$("projects").value;await selectProject();});
 $("createProject").onsubmit=e=>{e.preventDefault();guard(async()=>{const row=await post("/api/projects",{name:$("projectName").value,framework:"langgraph"});project=row.id;$("projectName").value="";await projects();});};
 $("issueToken").onclick=()=>guard(async()=>{const p=project;const row=await post("/api/projects/"+enc(p)+"/tokens");
- if(p===project)displaySecret($("tokenOutput"),"Ingestion token â€” copy now. ID "+row.id,row.token);});
+ if(p===project)displaySecret($("tokenOutput"),"Ingestion token — copy now. ID "+row.id,row.token);});
 $("more").onclick=()=>guard(async()=>{if(!cursor)return;const p=project,result=await api("/api/executions"+scope()+"&cursor="+enc(cursor));if(p===project)showRuns(result);});
 $("refresh").onclick=()=>guard(async()=>{const id=execution;await projects();if(id&&project)await choose(id);});
 $("register").onsubmit=e=>{e.preventDefault();guard(async()=>{const id=execution,p=project;
  const row=await post("/api/executions/"+enc(id)+"/recovery-proposals"+scope(),{thread:$("thread").value,build:$("build").value});
- if(id===execution&&p===project){displaySecret($("workerOutput"),"Recovery ID "+row.id+" â€” copy worker token now",row.worker_token);await loadRun();}
+ if(id===execution&&p===project){displaySecret($("workerOutput"),"Recovery ID "+row.id+" — copy worker token now",row.worker_token);await loadRun();}
  });};

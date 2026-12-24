@@ -59,6 +59,7 @@ This is a local engineering alpha. Native recovery is restricted to explicitly r
 ## Development
 
 - [Phase checkpoints and routing](docs/CHECKPOINTS.md)
+- [Interface design direction](docs/DESIGN.md)
 - [First sprint](docs/SPRINT.md)
 - [Software requirements](docs/SRS.md)
 - [Canonical event schema](contracts/event.schema.json)

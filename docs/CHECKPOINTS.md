@@ -69,7 +69,7 @@ installed in that local environment; the CI benchmark additionally measures nati
 
 |Gate|Acceptance evidence|Status|
 |---|---|---|
-|Reproducible deployment|Fresh-machine Docker Compose start, migration and persistence across restart|Implemented; container CI gate|
+|Reproducible deployment|Fresh-machine Docker Compose start, migration and persistence across restart|Passed CI|
 |Plug-and-play onboarding|One command setup, secure owner/ingestion credential handling and five independent user trials|Partial; external trials pending|
 |Crash reconciliation|Explicit unresolved state on process loss, native state comparison and auditable operator resolution|Pending|
 |Security|Project isolation, token lifecycle, rate limits, retention/deletion, malicious payload tests and dependency review|Partial|
@@ -91,3 +91,13 @@ acceptance evidence, not the number of commits or tests.
 - Deployment CI validates both images and credentials/trace persistence across container recreation.
 - Promotion requires both Compose jobs and the full recovery matrix to pass. Five independent
   onboarding trials, public hosting hardening and digest-pinned images remain release gates.
+
+
+RA-13 verification: [deployment CI](https://github.com/Fantom-1/RecoverAI/actions/runs/51641631855)
+passed both SQLite and PostgreSQL image tests (health, owner authentication, scoped ingestion,
+container recreation, persistence and deduplication). [Recovery CI](https://github.com/Fantom-1/RecoverAI/actions/runs/51641631836)
+passed 51 tests and 21 PostgreSQL API tests on Python 3.12 and 3.13, plus browser review and benchmark
+on 3.12. Commit dc4704c. Local Docker engine was unavailable; container execution was verified on CI.
+
+The final frontend design pass is explicitly sequenced after the remaining core engineering gates.
+See [interface design direction](DESIGN.md) for the accepted user experience and acceptance checks.

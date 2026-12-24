@@ -122,7 +122,7 @@ developer-registered callbacks and all original invocations must share the nativ
 The API deliberately allows only one recovery registration per project/thread, never automatically
 reassigns a dispatched command, and stores only a scoped worker-token hash and claim hash.
 A worker lost after dispatch requires manual reconciliation. Full production worker orchestration,
-child trace linkage, multiple recovery revisions, and broader framework support remain open.
+multiple recovery revisions, and broader framework support remain open.
 
 ## Install from source
 
@@ -138,3 +138,11 @@ recoverai serve
 The core SDK itself has no runtime dependencies. Use `pip install .` for trace emission only;
 add `[postgres]` when running the API on PostgreSQL. The distribution is a development
 package built from this repository; a public PyPI release has not been made.
+
+### Recovery lineage
+
+A successful claim reserves a unique child execution ID. The scoped worker credential can
+publish events for that child only, using the same project and workflow build. Project ingestion
+credentials cannot publish to a reserved child. The dashboard links the original failure with
+the resumed trace and displays its completeness separately from native application verification.
+Older recovery records remain readable after `recoverai init` upgrades the database to revision 3.

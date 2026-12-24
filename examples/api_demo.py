@@ -78,7 +78,16 @@ def main():
             counts=dict(ledger.execute("SELECT name,COUNT(*) FROM calls GROUP BY name"))
             return not graph.get_state(cfg).next,result["value"]==21 and counts=={"A":1,"B":2,"C":1}
 
-        outcome=recover(client,inspect,lambda:graph.invoke(None,cfg,durability="sync"),verify,lock)
+        def resume_traced(claim):
+            sink=EventSink(BASE,claim["project_id"],client.token)
+            try:
+                return invoke(graph,None,sink=sink,build="abc-v1",config=cfg,
+                              execution_id=claim["child_execution"],capture_checkpoint=True,durability="sync")
+            finally:
+                if not sink.close(timeout=30) or sink.dropped:
+                    print("Recovery trace incomplete; inspect the native verification outcome separately.")
+
+        outcome=recover(client,inspect,None,verify,lock,resume_traced=resume_traced)
         print(json.dumps(outcome))
 
 

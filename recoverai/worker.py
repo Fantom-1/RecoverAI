@@ -29,7 +29,7 @@ def propose(client, inspect, lock):
         return client.post("evidence",asdict(evidence))
 
 
-def recover(client, inspect, resume, verify, lock):
+def recover(client, inspect, resume, verify, lock, *, resume_traced=None):
     """Run only developer-registered callbacks, after an atomic server claim.
 
     The caller must coordinate ALL invocations on the same native thread with lock().
@@ -46,7 +46,7 @@ def recover(client, inspect, resume, verify, lock):
         nonce=claim["claim"]
         terminal=verified=False
         try:
-            result=resume()
+            result=resume_traced(claim) if resume_traced else resume()
             terminal,verified=verify(result)
             terminal=terminal is True
             verified=verified is True

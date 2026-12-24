@@ -3,7 +3,8 @@ import json
 import queue
 import threading
 from datetime import datetime, timezone
-from urllib.request import Request, urlopen
+from urllib.request import Request, build_opener
+from .worker import NoRedirect
 from uuid import uuid4
 
 
@@ -24,7 +25,7 @@ class EventSink:
         req = Request(self.url.rstrip("/") + "/api/executions/events",
                       data=json.dumps(event).encode(), method="POST",
                       headers={"Authorization":"Bearer " + self.token, "Content-Type":"application/json"})
-        with urlopen(req, timeout=2) as response:
+        with build_opener(NoRedirect()).open(req, timeout=2) as response:
             if response.status not in (200, 201):
                 raise RuntimeError("collector rejected event")
 

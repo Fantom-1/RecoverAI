@@ -126,7 +126,15 @@ def create_app(engine):
     @app.get("/api/executions/{eid}")
     def detail(eid: str, project_id: str, oid=Depends(owner)):
         rows = trace(project_id, eid, oid)
-        return {"events": rows, "graph": project_trace(rows)}
+        with engine.connect() as db:
+            pairs = s.recoveries.join(s.recovery_links,s.recoveries.c.id==s.recovery_links.c.recovery_id)
+            parent = db.execute(select(s.recoveries.c.execution,s.recoveries.c.id).select_from(pairs)
+                .where(s.recoveries.c.project==project_id,s.recovery_links.c.child_execution==eid)).first()
+            children = list(db.execute(select(s.recovery_links.c.child_execution,s.recoveries.c.id)
+                .select_from(pairs).where(s.recoveries.c.project==project_id,s.recoveries.c.execution==eid)))
+        return {"events": rows, "graph": project_trace(rows),
+                "lineage":{"parent":None if parent is None else {"execution":parent[0],"recovery":parent[1]},
+                           "children":[{"execution":r[0],"recovery":r[1]} for r in children]}}
 
     @app.get("/api/executions/{eid}/graph")
     def graph(eid: str, project_id: str, oid=Depends(owner)):

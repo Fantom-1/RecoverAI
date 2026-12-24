@@ -65,8 +65,23 @@ class NativeAPI(unittest.TestCase):
                     def verify(result):
                         calls=dict(ledger.execute("SELECT name,COUNT(*) FROM calls GROUP BY name"))
                         return not graph.get_state(cfg).next,result["value"]==21 and calls=={"A":1,"B":2,"C":1}
-                    self.assertEqual(recover(client,inspect,lambda:graph.invoke(None,cfg,durability="sync"),
-                                             verify,lock)["state"],"verified")
+                    def resume_traced(claim):
+                        def child_send(event):
+                            response=http.post("/api/executions/events",headers=client.headers,json=event)
+                            assert response.status_code==201,response.text
+                        sink=EventSink("",pid,"unused",transport=child_send)
+                        try:
+                            return invoke(graph,None,sink=sink,build="abc-v1",config=cfg,
+                                execution_id=claim["child_execution"],durability="sync")
+                        finally:
+                            self.assertTrue(sink.close())
+                            self.assertEqual(sink.dropped,0)
+                    self.assertEqual(recover(client,inspect,None,verify,lock,resume_traced=resume_traced)["state"],"verified")
+                    plan=http.get(f"/api/recoveries/{rid}",headers=owner).json()
+                    self.assertEqual(plan["child_trace"],{"status":"completed","complete":True})
+                    child=http.get(f"/api/executions/{plan['child_execution']}",headers=owner,
+                                   params={"project_id":pid}).json()
+                    self.assertEqual(child["lineage"]["parent"]["execution"],"demo")
                     with self.assertRaises(RuntimeError):
                         client.post("claim",{"thread":"demo","checkpoint":inspect().checkpoint,"build":"abc-v1",
                                              "pending":["B"],"effects":["read"],"failure":"TIMEOUT","complete":True})

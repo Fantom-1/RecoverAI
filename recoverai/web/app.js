@@ -86,6 +86,11 @@ async function loadRun(){
      $("recovery").append(el("p","Approved. Waiting for the registered worker to validate and claim.","muted"),
        button("Reject before dispatch",async()=>{await post("/api/recoveries/"+enc(plan.id)+"/reject");await loadRun();}));
    }else if(plan.state==="dispatched")$("recovery").append(el("p","Dispatch recorded. If the worker disappears, reconcile manually. Do not retry.","muted"));
+   if(plan.child_execution){
+     const trace=plan.child_trace;
+     $("recovery").append(el("p",trace?"Child trace: "+trace.status+(trace.complete?" · complete":" · incomplete"):"Child trace not received. Worker verification is shown separately.","muted"));
+     if(trace)$("recovery").append(button("Inspect recovered execution",()=>choose(plan.child_execution)));
+   }
    $("recovery").append(el("h3","Audit history"));
    for(const entry of plan.audit)$("recovery").append(el("p",new Date(entry.at_ms).toLocaleString()+" Â· "+entry.state,"muted"));
  }

@@ -49,7 +49,7 @@ class RecoveryAPI(unittest.TestCase):
 
     def clean(self):
         with self.engine.begin() as db:
-            for table in (s.recovery_audit,s.recoveries,s.events,s.tokens,s.projects,s.owners):
+            for table in (s.recovery_links,s.recovery_audit,s.recoveries,s.events,s.tokens,s.projects,s.owners):
                 db.execute(delete(table))
 
     @staticmethod
@@ -153,6 +153,7 @@ class RecoveryAPI(unittest.TestCase):
 
     def test_migration_from_revision_one(self):
         with self.engine.begin() as db:
+            s.recovery_links.drop(db)
             s.recovery_audit.drop(db)
             s.recoveries.drop(db)
             db.execute(update(s.versions).values(version=1))
@@ -161,3 +162,34 @@ class RecoveryAPI(unittest.TestCase):
         self.assertEqual(self.http.get("/health").json(),{"status":"ok"})
         self.assertEqual(self.http.get("/api/projects",headers=self.owner).json()[0]["id"],self.pid)
         self.register()
+
+    def test_child_scope_and_lineage(self):
+        self.approved()
+        claim=self.client.post("claim",asdict(self.ev))
+        child=claim["child_execution"]
+        base=dict(schema_version=1,event_id="child0",project_id=self.pid,execution_id=child,
+                  sequence=0,occurred_at="2026-12-23T10:15:00Z",framework="langgraph",
+                  framework_version="1",workflow_version="v1",kind="run.started")
+        post=lambda e,headers:self.http.post("/api/executions/events",headers=headers,json=e)
+        self.assertEqual(post(base,self.writer).status_code,403)
+        self.assertEqual(post(base|{"execution_id":"unrelated"},self.worker).status_code,403)
+        self.assertEqual(post(base|{"workflow_version":"wrong"},self.worker).status_code,403)
+        self.assertEqual(post(base,self.worker).status_code,201)
+        self.assertEqual(post(base,self.worker).status_code,200)
+        self.assertEqual(post(base|{"kind":"run.completed","sequence":1,"event_id":"child1"},self.worker).status_code,201)
+        self.assertEqual(self.client.post("report",dict(claim=claim["claim"],terminal=True,verified=True))["state"],"verified")
+        response=self.http.get(f"/api/executions/{child}",headers=self.owner,params={"project_id":self.pid})
+        self.assertEqual(response.json()["lineage"]["parent"]["execution"],self.eid)
+        self.assertEqual(self.http.get(f"/api/executions/{child}",headers=self.other,params={"project_id":self.pid}).status_code,404)
+        plan=self.http.get(f"/api/recoveries/{self.rid}",headers=self.owner).json()
+        self.assertEqual(plan["child_trace"],{"status":"completed","complete":True})
+        parent=self.http.get(f"/api/executions/{self.eid}",headers=self.owner,params={"project_id":self.pid}).json()
+        self.assertEqual(parent["lineage"]["children"],[{"execution":child,"recovery":self.rid}])
+
+    def test_migrate_revision_two(self):
+        with self.engine.begin() as db:
+            s.recovery_links.drop(db)
+            db.execute(update(s.versions).values(version=2))
+        s.migrate(self.engine)
+        self.approved()
+        self.assertTrue(self.client.post("claim",asdict(self.ev))["child_execution"])

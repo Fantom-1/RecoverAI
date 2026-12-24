@@ -123,7 +123,15 @@ def install_routes(app, engine, credential, owner, project):
             entries=list(db.execute(select(s.recovery_audit.c.state,s.recovery_audit.c.at_ms)
                        .where(s.recovery_audit.c.recovery_id==rid)
                        .order_by(s.recovery_audit.c.sequence)).mappings())
-            return view(row) | {"audit":[dict(e) for e in entries]}
+            child = db.execute(select(s.recovery_links.c.child_execution).where(
+                s.recovery_links.c.recovery_id == rid)).scalar_one_or_none()
+            child_rows = list(db.execute(select(s.events.c.payload).where(
+                s.events.c.project == row["project"],s.events.c.execution == child
+            ).order_by(s.events.c.sequence)).scalars()) if child else []
+            trace = project_trace(child_rows) if child_rows else None
+            return view(row) | {"audit":[dict(e) for e in entries],
+                "child_execution":child,"child_trace":None if trace is None else
+                    {"status":trace["status"],"complete":trace["complete"]}}
 
     @app.post("/api/recoveries/{rid}/evidence")
     def propose(rid: str, body: NativeEvidence, key=Depends(credential)):
@@ -174,7 +182,11 @@ def install_routes(app, engine, credential, owner, project):
                 state="dispatched"
             nonce=s.secret()
             transition(db,rid,"approved",state,claim_digest=s.digest(nonce) if state=="dispatched" else None)
-            return {"state":state,**({"claim":nonce} if state=="dispatched" else {})}
+            if state == "dispatched":
+                child = s.identifier()
+                db.execute(insert(s.recovery_links).values(recovery_id=rid,child_execution=child))
+                return {"state":state,"claim":nonce,"child_execution":child,"project_id":row["project"]}
+            return {"state":state}
 
     @app.post("/api/recoveries/{rid}/report")
     def report(rid: str, body: Result, key=Depends(credential)):

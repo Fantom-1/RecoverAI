@@ -1,4 +1,4 @@
-"""Versioned relational store for trace ingestion. Schema revision 1."""
+"""Versioned relational store for trace ingestion. Schema revision 3."""
 import hashlib
 import secrets
 import uuid
@@ -44,7 +44,10 @@ recovery_audit = Table("recovery_audit",metadata,
     Column("id",String(96),unique=True,nullable=False),
     Column("recovery_id",String(96),ForeignKey("recoveries.id"),nullable=False),
     Column("state",String(32),nullable=False),Column("at_ms",BigInteger,nullable=False))
-SCHEMA_VERSION=2
+recovery_links = Table("recovery_links",metadata,
+    Column("recovery_id",String(96),ForeignKey("recoveries.id"),primary_key=True),
+    Column("child_execution",String(96),unique=True,nullable=False))
+SCHEMA_VERSION=3
 
 
 def identifier():
@@ -75,9 +78,10 @@ def migrate(engine):
         revision = db.execute(select(versions.c.version)).scalars().all()
         if revision == [SCHEMA_VERSION]:
             return
-        if revision == [1]:
+        if revision in ([1],[2]):
             recoveries.create(db,checkfirst=True)
             recovery_audit.create(db,checkfirst=True)
+            recovery_links.create(db,checkfirst=True)
             db.execute(update(versions).values(version=SCHEMA_VERSION))
             return
         if revision:
@@ -96,8 +100,17 @@ def create_owner(engine):
 def ingest(engine, payload, key):
     project = payload["project_id"]
     with engine.begin() as db:
-        authorized = db.execute(select(tokens.c.id).where(
-            tokens.c.digest == digest(key), tokens.c.project == project)).first()
+        reserved = db.execute(select(recoveries).join(recovery_links,
+            recovery_links.c.recovery_id == recoveries.c.id).where(
+            recoveries.c.project == project,
+            recovery_links.c.child_execution == payload["execution_id"])).mappings().first()
+        if reserved:
+            authorized = (reserved["worker_digest"] == digest(key) and
+                reserved["state"] in ("dispatched","verified","unresolved") and
+                reserved["build"] == payload["workflow_version"] and payload["framework"] == "langgraph")
+        else:
+            authorized = db.execute(select(tokens.c.id).where(
+                tokens.c.digest == digest(key), tokens.c.project == project)).first()
         if not authorized:
             return "denied"
         try:

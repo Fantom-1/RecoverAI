@@ -63,6 +63,11 @@ def smoke():
                     page.goto(url)
                     page.get_by_label("Owner token").fill(owner)
                     page.get_by_role("button",name="Connect",exact=True).click()
+                    page.get_by_role("button",name="Create ingestion token",exact=True).click()
+                    expect(page.locator("#tokenOutput details")).to_contain_text("recoverai doctor")
+                    expect(page.locator("#tokenOutput details")).to_contain_text("RECOVERAI_PROJECT_ID="+pid)
+                    expect(page.locator("#tokenOutput details")).to_contain_text("<your ingestion token>")
+                    page.locator("#tokenOutput").get_by_role("button",name="Hide").click()
                     page.get_by_role("button",name="failed-run",exact=True).click()
                     expect(page.locator("#runStatus")).to_have_text("failed")
                     expect(page.locator("#diagnosis")).to_contain_text("TIMEOUT")
@@ -115,7 +120,7 @@ def smoke():
             thread.join(5)
             sock.close()
             engine.dispose()
-    print("Browser smoke passed: login, inspect, approve, refresh, lineage, reconciliation and mobile layout")
+    print("Browser smoke passed: login, connection setup, inspect, approve, refresh, lineage, reconciliation and mobile layout")
 
 
 if __name__=="__main__":

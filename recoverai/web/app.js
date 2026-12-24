@@ -17,6 +17,15 @@ const post=(path,body)=>api(path,{method:"POST",body:body===undefined?undefined:
 function displaySecret(target,title,secret){
  target.replaceChildren(el("p",title),el("pre",secret),button("Hide",()=>target.replaceChildren()));
 }
+function displayConnection(target,p,row){
+ displaySecret(target,"Ingestion token - keep private. ID "+row.id,row.token);
+ const details=el("details"), summary=el("summary","Connection setup");details.append(summary);
+ details.append(el("p","Set these environment values in your application. Use a secret manager or masked prompt for the token.","muted"),
+   el("pre","RECOVERAI_URL="+location.origin+"\nRECOVERAI_PROJECT_ID="+p+"\nRECOVERAI_INGESTION_TOKEN=<your ingestion token>"),
+   el("p","Check the connection (add --framework langgraph for LangGraph):","muted"),
+   el("pre","recoverai doctor"));
+ details.open=true;target.append(details);
+}
 function reconciliationControls(plan,target){
  const path="/api/recoveries/"+enc(plan.id);
  if(plan.state==="dispatched"){
@@ -69,10 +78,12 @@ async function selectProject(){
  const seq=++epoch;
  execution="";cursor=null;$("detail").hidden=true;$("empty").hidden=false;$("runs").replaceChildren();
  $("tokenOutput").replaceChildren();$("workerOutput").replaceChildren();$("more").hidden=true;$("issueToken").disabled=!project;
- if(!project)return;
+ if(!project){$("empty").replaceChildren(el("h2","Create your first project"),el("p","Create a project and issue an ingestion token to connect an agent.","muted"));return;}
+ $("empty").replaceChildren(el("h2","Select an execution"),el("p","Agent runs appear here after the SDK sends events.","muted"));
  const result=await api("/api/executions"+scope());
  if(seq!==epoch)return;
  showRuns(result);
+ if(!result.items.length)$("empty").replaceChildren(el("h2","Connect your agent"),el("p","Create an ingestion token, configure your application and run recoverai doctor. Your first trace will appear here after refresh.","muted"));
 }
 function showRuns(result){
  cursor=result.next_cursor;$("more").hidden=!cursor;
@@ -147,9 +158,9 @@ $("loginForm").onsubmit=async e=>{e.preventDefault();owner=$("key").value.trim()
  catch(err){owner="";$("loginError").textContent=err.message;}};
 $("logout").onclick=()=>location.reload();
 $("projects").onchange=()=>guard(async()=>{project=$("projects").value;await selectProject();});
-$("createProject").onsubmit=e=>{e.preventDefault();guard(async()=>{const row=await post("/api/projects",{name:$("projectName").value,framework:"langgraph"});project=row.id;$("projectName").value="";await projects();});};
+$("createProject").onsubmit=e=>{e.preventDefault();guard(async()=>{const row=await post("/api/projects",{name:$("projectName").value,framework:$("projectFramework").value});project=row.id;$("projectName").value="";await projects();});};
 $("issueToken").onclick=()=>guard(async()=>{const p=project;const row=await post("/api/projects/"+enc(p)+"/tokens");
- if(p===project)displaySecret($("tokenOutput"),"Ingestion token — copy now. ID "+row.id,row.token);});
+ if(p===project)displayConnection($("tokenOutput"),p,row);});
 $("more").onclick=()=>guard(async()=>{if(!cursor)return;const p=project,result=await api("/api/executions"+scope()+"&cursor="+enc(cursor));if(p===project)showRuns(result);});
 $("refresh").onclick=()=>guard(async()=>{const id=execution;await projects();if(id&&project)await choose(id);});
 $("register").onsubmit=e=>{e.preventDefault();guard(async()=>{const id=execution,p=project;

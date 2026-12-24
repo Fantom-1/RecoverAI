@@ -70,8 +70,8 @@ installed in that local environment; the CI benchmark additionally measures nati
 |Gate|Acceptance evidence|Status|
 |---|---|---|
 |Reproducible deployment|Fresh-machine Docker Compose start, migration and persistence across restart|Passed CI|
-|Plug-and-play onboarding|One command setup, secure owner/ingestion credential handling and five independent user trials|Partial; external trials pending|
-|Crash reconciliation|Explicit unresolved state on process loss, native state comparison and auditable operator resolution|Implemented; CI gate|
+|Plug-and-play onboarding|One command setup, secure owner/ingestion credential handling and five independent user trials|SDK and doctor implemented; external trials pending|
+|Crash reconciliation|Explicit unresolved state on process loss, native state comparison and auditable operator resolution|Passed CI|
 |Security|Project isolation, token lifecycle, rate limits, retention/deletion, malicious payload tests and dependency review|Partial|
 |OTLP compatibility|Real exporter/collector integration, documented protobuf/compression support or explicit JSON-only limit|Partial|
 |Second native framework|Adapter conformance, checkpoint identity, safe action policy and end-to-end proof|Pending|
@@ -113,3 +113,22 @@ See [interface design direction](DESIGN.md) for the accepted user experience and
   crash, real native lost-report and browser reconciliation checks form the promotion gate.
 - Remaining limitations: no heartbeat-based worker liveness proof, distributed fencing, automatic
   retry or trusted remote checkpoint introspection. See [reconciliation guide](RECOVERY.md).
+
+
+RA-14 proof: [recovery CI](https://github.com/Fantom-1/RecoverAI/actions/runs/51643297352)
+passed 56 tests and 26 API tests per Python version, including browser reconciliation on 3.12.
+[Deployment CI](https://github.com/Fantom-1/RecoverAI/actions/runs/51643297241) passed both Compose
+backends. Commit 873347a.
+
+## RA-15 SDK onboarding
+
+- Environment-based, validated settings and dependency-light `RecoverAI()` facade; synchronous
+  invoke and generic observation only. Callback-manager pass-through and bounded queue losses
+  are visible through export statistics, never silently retried.
+- `recoverai doctor --framework langgraph` checks collector health, ingestion scope, event schema,
+  project first-event presence and framework installation without creating a synthetic trace.
+- Real loopback API onboarding test, credential revocation/redirect protection, SDK result/exception
+  preservation, queue backpressure and browser setup checks are the promotion gate.
+- [Onboarding guide](ONBOARDING.md) documents masked credential entry, source installation and
+  limitations. Independent developer trials, distributed fencing, broader adapter support and
+  public PyPI publication are not claimed.

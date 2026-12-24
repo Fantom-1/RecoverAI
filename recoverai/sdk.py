@@ -3,8 +3,8 @@ import json
 import queue
 import threading
 from datetime import datetime, timezone
-from urllib.request import Request, build_opener
-from .worker import NoRedirect
+from urllib.request import Request
+from .worker import collector_opener
 from uuid import uuid4
 
 
@@ -17,6 +17,8 @@ class EventSink:
         self.pending = queue.Queue(maxsize=capacity)
         self.lock = threading.Lock()
         self.dropped = 0
+        self.delivered = 0
+        self.outstanding = 0
         self.closed = False
         self.worker = threading.Thread(target=self._drain, daemon=True)
         self.worker.start()
@@ -25,7 +27,7 @@ class EventSink:
         req = Request(self.url.rstrip("/") + "/api/executions/events",
                       data=json.dumps(event).encode(), method="POST",
                       headers={"Authorization":"Bearer " + self.token, "Content-Type":"application/json"})
-        with build_opener(NoRedirect()).open(req, timeout=2) as response:
+        with collector_opener(self.url).open(req, timeout=2) as response:
             if response.status not in (200, 201):
                 raise RuntimeError("collector rejected event")
 
@@ -38,12 +40,19 @@ class EventSink:
                     if self.closed and self.pending.empty():
                         return
                 continue
+            failed = True
             try:
                 self.transport(event)
+                failed = False
             except Exception:
-                with self.lock:
-                    self.dropped += 1
+                pass
             finally:
+                with self.lock:
+                    if failed:
+                        self.dropped += 1
+                    else:
+                        self.delivered += 1
+                    self.outstanding -= 1
                 self.pending.task_done()
 
     def emit(self, event):
@@ -51,10 +60,16 @@ class EventSink:
             if not self.closed:
                 try:
                     self.pending.put_nowait(event)
+                    self.outstanding += 1
                     return
                 except queue.Full:
                     pass
             self.dropped += 1
+
+    def stats(self):
+        with self.lock:
+            return {"delivered":self.delivered,"dropped":self.dropped,
+                    "queued_or_in_flight":self.outstanding}
 
     def close(self, timeout=5):
         with self.lock:

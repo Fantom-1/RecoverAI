@@ -70,6 +70,19 @@ class TraceAPI(unittest.TestCase):
                                           headers=self.owner).status_code,204)
         self.assertEqual(self.post(event).status_code,403)
 
+    def test_ingestion_connection_check(self):
+        def status(headers,project=self.pid):
+            return self.client.get("/api/ingestion/status",headers=headers,params={"project_id":project})
+        self.assertEqual(status({}).status_code,401)
+        self.assertEqual(status(self.owner).status_code,403)
+        self.assertEqual(status(self.other).status_code,403)
+        self.assertEqual(status(self.writer,"wrong-project").status_code,403)
+        self.assertEqual(status(self.writer).json(),{"status":"ok","schema_version":1,"first_event_received":False})
+        self.assertEqual(self.post(self.event(0,"run.started")).status_code,201)
+        self.assertTrue(status(self.writer).json()["first_event_received"])
+        self.assertEqual(self.client.delete(f"/api/projects/{self.pid}/tokens/{self.token_id}",headers=self.owner).status_code,204)
+        self.assertEqual(status(self.writer).status_code,403)
+
     def test_late_events_and_conflicts(self):
         node = dict(node_id="B",node_name="lookup",attempt_id="b1")
         failure = dict(error_class="TimeoutError",error_code="TIMEOUT")

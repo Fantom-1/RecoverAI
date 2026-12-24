@@ -23,6 +23,25 @@ class SDK(unittest.TestCase):
         self.assertTrue(sink.close())
         self.assertEqual(sink.dropped,1)
 
+    def test_bounded_backpressure_stats(self):
+        started,release=threading.Event(),threading.Event()
+        def slow(_):
+            started.set()
+            release.wait(5)
+        sink=EventSink("","project","test",transport=slow,capacity=1)
+        try:
+            trace=Trace(sink,"test","1","v1")
+            trace.emit("run.started")
+            self.assertTrue(started.wait(1))
+            trace.emit("node.started")
+            trace.emit("run.completed")
+            self.assertEqual(sink.stats(),{"delivered":0,"dropped":1,"queued_or_in_flight":2})
+            self.assertFalse(sink.close(timeout=0))
+        finally:
+            release.set()
+            self.assertTrue(sink.close())
+        self.assertEqual(sink.stats(),{"delivered":2,"dropped":1,"queued_or_in_flight":0})
+
     @unittest.skipUnless(importlib.util.find_spec("langgraph"),"Install requirements-graph.txt")
     def test_real_invoke(self):
         from langgraph.graph import StateGraph, START, END

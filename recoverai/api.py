@@ -78,6 +78,18 @@ def create_app(engine):
             db.execute(delete(s.tokens).where(s.tokens.c.project == pid, s.tokens.c.id == tid))
         return Response(status_code=204)
 
+    @app.get("/api/ingestion/status")
+    def ingestion_status(project_id: str = Query(pattern=r"^[A-Za-z0-9_.:-]{1,96}$"),key=Depends(credential)):
+        """A read-only connection check: neither owner nor recovery-worker credentials qualify."""
+        with engine.connect() as db:
+            allowed = db.execute(select(s.tokens.c.id).where(s.tokens.c.project==project_id,
+                s.tokens.c.digest==s.digest(key))).first()
+            if not allowed:
+                raise HTTPException(403,"project ingestion credential required")
+            received = (db.execute(select(s.events.c.event_id).where(s.events.c.project==project_id).limit(1)).first()
+                or db.execute(select(s.otel_spans.c.span_id).where(s.otel_spans.c.project==project_id).limit(1)).first())
+            return {"status":"ok","schema_version":1,"first_event_received":bool(received)}
+
     @app.post("/api/executions/events", status_code=201)
     async def accept(req: Request, key=Depends(credential)):
         raw = bytearray()

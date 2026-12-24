@@ -22,11 +22,16 @@ def database_url(explicit=None):
 
 def main():
     parser = argparse.ArgumentParser(description="RecoverAI local trace and recovery service")
-    parser.add_argument("command", choices=["init", "serve", "owner", "start"])
+    parser.add_argument("command", choices=["init", "serve", "owner", "start", "doctor"])
     parser.add_argument("--database", help="Override the database configuration (prefer environment for secrets)")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--framework",choices=["python","langgraph"],default="python",help="Framework to check with doctor")
+    parser.add_argument("--json",action="store_true",help="Output doctor results as JSON")
     args = parser.parse_args()
+    if args.command=="doctor":
+        from .doctor import doctor
+        raise SystemExit(doctor(args.framework,args.json))
     if not 1 <= args.port <= 65535:
         parser.error("port must be between 1 and 65535")
     try:

@@ -1,7 +1,9 @@
 """Application-side worker protocol. Never loads code from recovery requests."""
 from dataclasses import asdict
 import json
-from urllib.request import Request, build_opener, HTTPRedirectHandler
+import ipaddress
+from urllib.parse import urlsplit
+from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHandler
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -9,11 +11,21 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
+def collector_opener(url):
+    """Do not send loopback collector credentials through a system proxy or follow redirects."""
+    host=urlsplit(url).hostname
+    try:
+        local=ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        local=host=="localhost"
+    return build_opener(NoRedirect(),ProxyHandler({})) if local else build_opener(NoRedirect())
+
+
 class RecoveryClient:
     def __init__(self, base, recovery_id, token):
         self.url = base.rstrip("/") + "/api/recoveries/" + recovery_id
         self.token = token
-        self.opener = build_opener(NoRedirect())
+        self.opener = collector_opener(self.url)
 
     def post(self, action, body):
         req = Request(self.url + "/" + action, data=json.dumps(body).encode(), method="POST",

@@ -1,0 +1,75 @@
+"""Small, opt-in synchronous facade. Instrumentation does not grant recovery authority."""
+import threading
+
+from .config import Settings, identifier
+from .sdk import EventSink
+from .observe import observe
+
+
+class InstrumentedGraph:
+    """Invoke wrapper, not a replacement for the native compiled graph."""
+    def __init__(self, graph, client, build, capture_checkpoint, adapter):
+        self.graph, self._client = graph, client
+        self._build, self._capture, self._adapter = build, capture_checkpoint, adapter
+
+    def invoke(self, input, config=None, **kwargs):
+        # Do not alter an existing application's callback manager. Deliberate unobserved
+        # pass-through is visible in client stats; never retry an invocation on an exception.
+        if (config is not None and not isinstance(config,dict)) or (
+            isinstance(config,dict) and config.get("callbacks") is not None and
+            not isinstance(config["callbacks"],list)):
+            self._client._skip()
+            return self.graph.invoke(input,config=config,**kwargs)
+        if self._client._sink.closed:
+            self._client._skip()
+            return self.graph.invoke(input,config=config,**kwargs)
+        return self._adapter(self.graph,input,sink=self._client._sink,build=self._build,
+                             config=config,capture_checkpoint=self._capture,**kwargs)
+
+
+class RecoverAI:
+    """Connect using environment variables or explicitly supplied project credentials.
+
+    No network request or stored credential at initialization. Use one client per process,
+    not per node, and close it on application shutdown to drain the bounded queue.
+    """
+    def __init__(self, *, url=None, project=None, token=None, build=None, capacity=1000):
+        self.settings=Settings.from_env(url=url,project=project,token=token,build=build)
+        self._sink=EventSink(self.settings.url,self.settings.project,self.settings.token,capacity=capacity)
+        self._lock=threading.Lock()
+        self._skipped=0
+
+    def instrument(self, graph, *, build=None, capture_checkpoint=False):
+        """Wrap synchronous LangGraph invoke only; the original graph is accessible via .graph."""
+        if not callable(getattr(graph,"invoke",None)):
+            raise TypeError("An existing compiled LangGraph with invoke() is required")
+        resolved=build if build is not None else self.settings.build
+        if capture_checkpoint and resolved is None:
+            raise ValueError("Checkpoint capture requires an explicit workflow build identifier")
+        resolved=identifier(resolved if resolved is not None else "dev","workflow build")
+        try:
+            from .langgraph_adapter import invoke
+        except ModuleNotFoundError:
+            raise RuntimeError("Install the LangGraph extra: pip install recoverai[langgraph]") from None
+        return InstrumentedGraph(graph,self,resolved,capture_checkpoint,invoke)
+
+    def observe(self, *, framework="python", version="1", build=None):
+        resolved=build if build is not None else (self.settings.build or "dev")
+        return observe(self._sink,framework=framework,version=version,build=resolved)
+
+    def _skip(self):
+        with self._lock:
+            self._skipped+=1
+
+    def stats(self):
+        with self._lock:
+            return self._sink.stats() | {"skipped_invocations":self._skipped}
+
+    def close(self, timeout=5):
+        return self._sink.close(timeout=timeout)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()

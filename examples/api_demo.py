@@ -5,13 +5,13 @@ import sqlite3
 from contextlib import closing, contextmanager
 from getpass import getpass
 from pathlib import Path
-from urllib.request import Request, build_opener
+from urllib.request import Request
 
 from langgraph.checkpoint.sqlite import SqliteSaver
 
 from recoverai.langgraph_adapter import invoke
 from recoverai.sdk import EventSink
-from recoverai.worker import RecoveryClient, NoRedirect, propose, recover
+from recoverai.worker import RecoveryClient, collector_opener, propose, recover
 from .restart import build, evidence
 
 BASE="http://127.0.0.1:8765"
@@ -20,7 +20,7 @@ BASE="http://127.0.0.1:8765"
 def post(path, key, payload):
     req=Request(BASE+path, data=json.dumps(payload).encode(),method="POST",
                 headers={"Authorization":"Bearer "+key,"Content-Type":"application/json"})
-    with build_opener(NoRedirect()).open(req,timeout=5) as response:
+    with collector_opener(BASE).open(req,timeout=5) as response:
         return json.load(response)
 
 

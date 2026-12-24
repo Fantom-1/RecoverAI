@@ -22,6 +22,26 @@ Without Docker, install `.[server]` in a virtual environment and run `recoverai 
 `recoverai owner` in a second terminal. See the [deployment guide](docs/DEPLOYMENT.md) for full
 instructions, PostgreSQL, upgrades and troubleshooting.
 
+## Connect an existing application
+
+Install from this checkout with `python -m pip install -c constraints-ci.txt ".[langgraph]"`.
+Create a project and issue an ingestion token in the dashboard. Configure `RECOVERAI_URL`,
+`RECOVERAI_PROJECT_ID` and `RECOVERAI_INGESTION_TOKEN` in your application environment, then run
+`recoverai doctor --framework langgraph` to check the connection.
+
+```python
+from recoverai import RecoverAI
+
+with RecoverAI() as recover:
+    app = recover.instrument(graph)
+    result = app.invoke(inputs, config=config)
+```
+
+This wraps an existing synchronous LangGraph invocation without replacing the compiled graph.
+It is observation-only unless the separate native recovery protocol is explicitly configured.
+See [onboarding and troubleshooting](docs/ONBOARDING.md) for safe token entry, first-run examples,
+export statistics, and framework-neutral Python observation.
+
 ## Try the recovery proof
 
 Use Python 3.12 or 3.13 in a fresh virtual environment. No model key, hosted service or Docker installation is required.
@@ -60,6 +80,7 @@ This is a local engineering alpha. Native recovery is restricted to explicitly r
 
 - [Phase checkpoints and routing](docs/CHECKPOINTS.md)
 - [Interface design direction](docs/DESIGN.md)
+- [Application onboarding](docs/ONBOARDING.md)
 - [First sprint](docs/SPRINT.md)
 - [Software requirements](docs/SRS.md)
 - [Canonical event schema](contracts/event.schema.json)

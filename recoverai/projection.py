@@ -38,6 +38,8 @@ def project_trace(events):
         elif kind == "checkpoint.saved":
             checkpoints.append({"event_id": e["event_id"], "checkpoint_ref": e["checkpoint_ref"],
                                 "thread_ref": e["thread_ref"]})
+    if any(framework=="opentelemetry" for framework,_,_ in runtime):
+        reasons.add("otel_observation_only")
     if not started or len(terminal) > 1 or len(runtime) > 1:
         reasons.add("invalid_lifecycle")
     if terminal and any(n["status"] == "started" for n in attempts.values()):

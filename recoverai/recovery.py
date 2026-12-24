@@ -94,6 +94,8 @@ def install_routes(app, engine, credential, owner, project):
 
     @app.post("/api/executions/{eid}/recovery-proposals",status_code=201)
     def register(eid: str, project_id: str, body: Registration, oid=Depends(owner)):
+        if eid.startswith("otel:"):
+            raise HTTPException(409,"OTLP traces are observation-only")
         rid, key = s.identifier(), s.secret()
         with engine.begin() as db:
             project(db, project_id, oid)

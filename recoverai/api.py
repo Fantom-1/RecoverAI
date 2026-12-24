@@ -7,10 +7,11 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Request, Response, Depends, Query
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, insert, select
+from sqlalchemy import delete, insert, select, union
 
 from . import storage as s
 from .projection import project_trace
+from . import otlp
 
 from .contract import schema, validator
 bearer = HTTPBearer(auto_error=False)
@@ -97,6 +98,8 @@ def create_app(engine):
             raise HTTPException(422, "invalid event")
         # The database operation runs outside the request event loop.
         from starlette.concurrency import run_in_threadpool
+        if data["execution_id"].startswith(otlp.PREFIX):
+            raise HTTPException(422, "reserved OTLP execution prefix")
         result = await run_in_threadpool(s.ingest, engine, data, key)
         if result == "denied":
             raise HTTPException(403, "project ingestion credential required")
@@ -109,16 +112,20 @@ def create_app(engine):
                    oid=Depends(owner)):
         with engine.connect() as db:
             project(db, project_id, oid)
-            ids = list(db.execute(select(s.events.c.execution).where(s.events.c.project == project_id,
-                      s.events.c.execution > cursor).distinct().order_by(s.events.c.execution)
-                      .limit(limit + 1)).scalars())
+            combined = union(select(s.events.c.execution).where(s.events.c.project==project_id),
+                             select(s.otel_spans.c.execution).where(s.otel_spans.c.project==project_id)).subquery()
+            ids = list(db.execute(select(combined.c.execution).where(combined.c.execution>cursor)
+                       .order_by(combined.c.execution).limit(limit+1)).scalars())
         return {"items": ids[:limit], "next_cursor": ids[limit-1] if len(ids) > limit else None}
 
     def trace(pid, eid, oid):
         with engine.connect() as db:
             project(db, pid, oid)
-            rows = list(db.execute(select(s.events.c.payload).where(s.events.c.project == pid,
-                         s.events.c.execution == eid).order_by(s.events.c.sequence)).scalars())
+            if eid.startswith(otlp.PREFIX):
+                rows=otlp.rows(db,pid,eid)
+            else:
+                rows = list(db.execute(select(s.events.c.payload).where(s.events.c.project == pid,
+                             s.events.c.execution == eid).order_by(s.events.c.sequence)).scalars())
         if not rows:
             raise HTTPException(404, "execution not found")
         return rows
@@ -147,6 +154,7 @@ def create_app(engine):
 
     from .recovery import install_routes
     install_routes(app,engine,credential,owner,project)
+    otlp.install(app,engine,credential)
     from fastapi.responses import FileResponse
     from fastapi.staticfiles import StaticFiles
     web = Path(__file__).with_name("web")

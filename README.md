@@ -171,3 +171,26 @@ This is an observation-only integration point for custom Python workflows and fr
 wrappers. It preserves application exceptions, exports no raw inputs or outputs, and never
 authorizes native replay. Use only non-sensitive static identifiers. LangGraph remains the
 sole tested native recovery adapter.
+
+
+## Import OpenTelemetry traces (experimental)
+
+Send uncompressed OTLP/HTTP JSON to `POST /v1/traces`. Authenticate with a project
+ingestion token and supply the project ID as `X-RecoverAI-Project`. Example from
+PowerShell when a JSON trace batch has been exported to `trace.json`:
+
+```powershell
+$headers = @{ Authorization = "Bearer $env:RECOVERAI_INGESTION_TOKEN"; "X-RecoverAI-Project" = $env:RECOVERAI_PROJECT_ID }
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8765/v1/traces -Headers $headers -ContentType application/json -InFile trace.json
+```
+
+The bridge supports hexadecimal trace/span/parent IDs, decimal-string nanosecond
+timestamps and numeric status codes (0/1/2). It ignores span names, status messages,
+attributes, logs, links and resources. The UI uses opaque span IDs as labels; an ended
+span without an error status does not prove task success. Traces appear under the
+reserved `otel:` execution prefix, support delayed parents and cannot authorize
+recovery. Project credentials cannot submit canonical events under that prefix.
+Batches are capped at 1 MiB and 256 spans, and conflicting span replays roll back
+the batch. Protobuf, gRPC, compression and live exporter compatibility are pending.
+Run `recoverai init` before serving to upgrade existing databases to revision 4.
+The bridge follows the JSON subset described in the [OTLP specification](https://opentelemetry.io/docs/specs/otlp/).

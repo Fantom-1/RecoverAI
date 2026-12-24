@@ -47,7 +47,12 @@ recovery_audit = Table("recovery_audit",metadata,
 recovery_links = Table("recovery_links",metadata,
     Column("recovery_id",String(96),ForeignKey("recoveries.id"),primary_key=True),
     Column("child_execution",String(96),unique=True,nullable=False))
-SCHEMA_VERSION=3
+otel_spans = Table("otel_spans",metadata,
+    Column("project",String(96),ForeignKey("projects.id"),primary_key=True),
+    Column("execution",String(96),primary_key=True),
+    Column("span_id",String(16),primary_key=True),
+    Column("payload",JSON().with_variant(JSONB,"postgresql"),nullable=False))
+SCHEMA_VERSION=4
 
 
 def identifier():
@@ -78,10 +83,11 @@ def migrate(engine):
         revision = db.execute(select(versions.c.version)).scalars().all()
         if revision == [SCHEMA_VERSION]:
             return
-        if revision in ([1],[2]):
+        if revision in ([1],[2],[3]):
             recoveries.create(db,checkfirst=True)
             recovery_audit.create(db,checkfirst=True)
             recovery_links.create(db,checkfirst=True)
+            otel_spans.create(db,checkfirst=True)
             db.execute(update(versions).values(version=SCHEMA_VERSION))
             return
         if revision:

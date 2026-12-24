@@ -165,3 +165,22 @@ blocks recovery rather than silently attempting a migration. The SQLite referenc
 unmarked or mismatched stores before opening the native database. Tests cover missing evidence,
 runtime mismatch before approval, changed runtime after approval, and legacy local stores.
 Dependency remediation and fresh strict CI evidence remain separate release requirements.
+
+RA-16b passed and was promoted to main at `a4dcab8`: both Python suites, PostgreSQL,
+browser, both Compose backends and strict dependency audit passed on the corrected pins.
+See [PR #1](https://github.com/Fantom-1/RecoverAI/pull/1) and
+[verified dependency remediation](SECURITY.md#verified-dependency-remediation-ra-16b).
+
+## RA-17 shared adapter lifecycle
+
+A dependency-free callback session underpins generic Python observation and the existing
+LangGraph callback adapter. Adapter authors can report thread-safe attempt lifecycle,
+explicit dependencies, skips, retries and gaps without exporting raw application data.
+Run-terminal status is owned by the wrapper context; invalid/unfinished attempts remain
+incomplete rather than being repaired by inference. Observation-only frameworks cannot
+register native recovery workers through the API. The dashboard hides unsupported registration.
+No new native framework recovery authority is granted.
+
+Acceptance: v1 schema conformance, parallel callback tests, redaction, duplicate/gap handling,
+async cancellation, real native recovery regression, API routing and full CI. The
+[adapter decision and conformance guide](ADAPTERS.md) documents the contract and next choices.

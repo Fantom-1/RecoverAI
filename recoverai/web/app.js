@@ -137,11 +137,12 @@ async function loadRun(){
  $("events").replaceChildren(...data.events.map(e=>el("pre",JSON.stringify(e,null,2))));
  $("diagnosis").replaceChildren(el("strong",diagnosis.failure_type),el("p",diagnosis.explanation),
  el("p",diagnosis.suggested_action,"muted"),el("small","Evidence: "+(diagnosis.evidence.join(", ")||"none"),"muted"));
- $("register").hidden=plans.length>0||!data.graph.complete||data.graph.status!=="failed"||!data.graph.checkpoints.length;
+ const observationOnly=data.events[0]?.framework!=="langgraph";
+ $("register").hidden=observationOnly||plans.length>0||!data.graph.complete||data.graph.status!=="failed"||!data.graph.checkpoints.length;
  const cp=data.graph.checkpoints.at(-1);
  if(cp){$("thread").value=cp.thread_ref;$("build").value=data.events[0].workflow_version;}
  $("recovery").replaceChildren();
- if(!plans.length)$("recovery").append(el("p","No recovery proposal. Native checkpoint validation is required.","muted"));
+ if(!plans.length)$("recovery").append(el("p",observationOnly?"Observation-only integration. Native recovery is not supported.":"No recovery proposal. Native checkpoint validation is required.","muted"));
  else{
    const plan=await api("/api/recoveries/"+enc(plans[0].id));
    if(seq!==epoch)return;

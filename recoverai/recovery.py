@@ -142,9 +142,13 @@ def install_routes(app, engine, credential, owner, project):
                 raise HTTPException(404,"project not found")
             if s.is_deleted(db,project_id,eid):
                 raise HTTPException(410,"execution deleted")
-            if not db.execute(select(s.events.c.event_id).where(
-                s.events.c.project==project_id,s.events.c.execution==eid)).first():
+            first = db.execute(select(s.events.c.payload).where(
+                s.events.c.project==project_id,s.events.c.execution==eid
+            ).order_by(s.events.c.sequence).limit(1)).scalar_one_or_none()
+            if first is None:
                 raise HTTPException(404, "execution not found")
+            if first.get("framework") != "langgraph":
+                raise HTTPException(409, "This framework is observation-only")
             try:
                 with db.begin_nested():
                     db.execute(insert(plans).values(id=rid,project=project_id,execution=eid,

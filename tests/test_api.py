@@ -145,6 +145,32 @@ class TraceAPI(unittest.TestCase):
         self.assertEqual(self.client.post(f"/api/executions/demo/recovery-proposals?project_id={self.pid}",headers=self.owner,
             json={"thread":"t","build":"v1"}).status_code,410)
 
+    def test_custom_adapter_cannot_register_native_recovery(self):
+        from recoverai.adapters import adapter_session
+        from recoverai.sdk import EventSink
+        rows=[]
+        sink=EventSink("","unused","unused",transport=rows.append)
+        try:
+            with self.assertRaises(TimeoutError):
+                with adapter_session(sink,framework="custom",build="v1") as run:
+                    with run.step("lookup"):
+                        raise TimeoutError("PRIVATE")
+        finally:
+            self.assertTrue(sink.close())
+        for row in rows:
+            self.assertEqual(self.post(dict(row,project_id=self.pid)).status_code,201)
+        route=f"/api/executions/{run.execution_id}"
+        detail=self.client.get(route,params={"project_id":self.pid},headers=self.owner).json()
+        self.assertEqual(detail["graph"]["status"],"failed")
+        self.assertTrue(detail["graph"]["complete"])
+        self.assertFalse(detail["graph"]["recoverable"])
+        self.assertEqual(self.client.post(route+"/diagnose",headers=self.owner,
+            params={"project_id":self.pid}).json()["failure_type"],"TIMEOUT")
+        response=self.client.post(route+"/recovery-proposals",headers=self.owner,
+            params={"project_id":self.pid},json={"thread":"t","build":"v1"})
+        self.assertEqual(response.status_code,409)
+        self.assertNotIn("worker_token",response.json())
+
     def test_deletion_races_recovery_registration(self):
         self.assertEqual(self.post(self.event(0,"run.started")).status_code,201)
         self.assertEqual(self.post(self.event(1,"run.failed",error_code="TIMEOUT",error_class="TimeoutError")).status_code,201)

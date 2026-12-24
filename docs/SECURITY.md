@@ -160,7 +160,7 @@ the collector cannot verify the serializer independently. Matching fingerprints 
 not proof of application schema or checkpoint integrity. Existing workflow build and thread locks
 remain mandatory. No cross-version migration or automatic checkpoint reconstruction is supported.
 
-### Candidate dependency remediation (not yet promoted)
+### Verified dependency remediation (RA-16b)
 
 Candidate pins: FastAPI 0.168.4 / Starlette 1.11.2; LangGraph 1.3.4 / checkpoint 4.4.1 /
 SQLite saver 3.2.0 / SDK 0.4.16 / prebuilt 1.1.3 / LangSmith 0.18.3. Upstream LangGraph
@@ -172,5 +172,9 @@ a supported move from orjson to meteorjson. Remove the obsolete orjson constrain
 its removal or assume the audit is clean. The resolver and strict audit must establish that the
 vulnerable dependency is absent. No compatibility or audit exceptions are applied.
 
-This candidate is isolated on a branch; promote only after both Python suites, PostgreSQL,
-browser, both Compose deployments and strict dependency audit pass.
+The corrected dependency set at `a4dcab8` passed the [strict audit](https://github.com/Fantom-1/RecoverAI/actions/runs/51649337809)
+with no known vulnerabilities reported, the [recovery matrix](https://github.com/Fantom-1/RecoverAI/actions/runs/51649337778)
+including PostgreSQL and browser checks, and [both Compose variants](https://github.com/Fantom-1/RecoverAI/actions/runs/51649337812).
+The verified commit was fast-forwarded to main and [PR #1](https://github.com/Fantom-1/RecoverAI/pull/1) is merged.
+The earlier vulnerable set remains a historical finding. This audit covers the resolved Python
+dependencies, not the OS image, production deployment, untrusted code or future vulnerabilities.

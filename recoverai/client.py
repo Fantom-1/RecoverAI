@@ -3,7 +3,7 @@ import threading
 
 from .config import Settings, identifier
 from .sdk import EventSink
-from .observe import observe
+from .adapters import adapter_session
 
 
 class InstrumentedGraph:
@@ -53,9 +53,12 @@ class RecoverAI:
             raise RuntimeError("Install the LangGraph extra: pip install recoverai[langgraph]") from None
         return InstrumentedGraph(graph,self,resolved,capture_checkpoint,invoke)
 
-    def observe(self, *, framework="python", version="1", build=None):
+    def adapter_session(self, *, framework="python", version="1", build=None):
         resolved=build if build is not None else (self.settings.build or "dev")
-        return observe(self._sink,framework=framework,version=version,build=resolved)
+        return adapter_session(self._sink,framework=framework,version=version,build=resolved)
+
+    def observe(self, *, framework="python", version="1", build=None):
+        return self.adapter_session(framework=framework,version=version,build=build)
 
     def _skip(self):
         with self._lock:

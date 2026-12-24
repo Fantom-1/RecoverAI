@@ -128,6 +128,17 @@ def smoke():
                     expect(page.locator("#recovery")).to_contain_text("Manually closed")
                     expect(page.locator("#recovery")).to_contain_text("Operator outcome: unknown")
                     expect(page.get_by_role("button",name="Approve recovery",exact=True)).to_have_count(0)
+                    # Even a custom producer supplying a checkpoint-like event is observation-only.
+                    for i,(kind,extra) in enumerate([("run.started",{}),("node.started",node),
+                        ("node.failed",node|failure),("checkpoint.saved",{"thread_ref":"custom","checkpoint_ref":"cp"}),
+                        ("run.failed",failure)]):
+                        post("/api/executions/events",writer,base|dict(execution_id="custom-run",
+                            framework="custom",framework_version="1",sequence=i,event_id=f"custom{i}",kind=kind)|extra)
+                    page.get_by_role("button",name="Refresh",exact=True).click()
+                    page.get_by_role("button",name="custom-run",exact=True).click()
+                    expect(page.locator("#runStatus")).to_have_text("failed")
+                    expect(page.locator("#recovery")).to_contain_text("Observation-only integration")
+                    expect(page.locator("#register")).to_be_hidden()
                     page.set_viewport_size({"width":390,"height":844})
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"),"mobile overflow"
                     browser.close()
@@ -136,7 +147,7 @@ def smoke():
             thread.join(5)
             sock.close()
             engine.dispose()
-    print("Browser smoke passed: login, connection setup, token rotation/revocation, inspect, approve, refresh, lineage, reconciliation and mobile layout")
+    print("Browser smoke passed: login, connection setup, token rotation/revocation, inspect, approve, refresh, lineage, reconciliation, observation-only routing and mobile layout")
 
 
 if __name__=="__main__":

@@ -1,6 +1,7 @@
 # RecoverAI
 
 [![Recovery checks](https://github.com/Fantom-1/RecoverAI/actions/workflows/checks.yml/badge.svg)](https://github.com/Fantom-1/RecoverAI/actions/workflows/checks.yml)
+[![Dependency audit](https://github.com/Fantom-1/RecoverAI/actions/workflows/dependency-audit.yml/badge.svg)](https://github.com/Fantom-1/RecoverAI/actions/workflows/dependency-audit.yml)
 
 RecoverAI is a local-first experiment in human-approved recovery for AI agents. The first milestone resumes a failed LangGraph workflow from SQLite and blocks an uncertain external write.
 
@@ -81,6 +82,7 @@ This is a local engineering alpha. Native recovery is restricted to explicitly r
 - [Phase checkpoints and routing](docs/CHECKPOINTS.md)
 - [Interface design direction](docs/DESIGN.md)
 - [Application onboarding](docs/ONBOARDING.md)
+- [Framework adapter contract and support matrix](docs/ADAPTERS.md)
 - [Security and data lifecycle](docs/SECURITY.md)
 - [First sprint](docs/SPRINT.md)
 - [Software requirements](docs/SRS.md)

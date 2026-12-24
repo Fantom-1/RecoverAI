@@ -101,7 +101,12 @@ with RecoverAI() as recover:
             result = reason(documents)
 ```
 
-Generic observation has no native replay authority.
+Generic observation has no native replay authority. Integration authors can also use
+`recover.adapter_session(framework="custom", version="1")` to integrate framework callback
+hooks using explicit attempt start, completion, failure, skip and gap methods. The same
+session works around async calls, with callbacks joined before context exit. Use the
+[bundled integrations and adapter conformance guide](ADAPTERS.md) for reserved framework IDs,
+capability boundaries and extension tests.
 
 ## 4. Try a first run and verify
 

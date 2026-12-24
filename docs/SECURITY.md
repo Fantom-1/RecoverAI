@@ -109,3 +109,40 @@ rotation, protected recovery history, deletion/registration atomicity, tombstone
 body limits, rate-limit reset and legacy schema upgrade. Browser checks exercise token management.
 Do not claim production-grade security until the independent audit, deployment and external usage
 acceptance gates have been completed.
+
+## RA-16 dependency audit findings — release blocked
+
+The [first strict dependency audit](https://github.com/Fantom-1/RecoverAI/actions/runs/51647182187)
+for commit `f40bc78` reported **28 advisory entries across five packages (15 distinct advisory
+identifiers)**. This is an inventory-level finding, not proof that every vulnerable code path is
+reachable in RecoverAI. Do not suppress these findings to green the release gate.
+
+| Package | Resolved version | Distinct IDs | Highest fixed version listed by scan |
+|---|---|---:|---|
+| `starlette` | 0.41.3 | 7 | 1.3.1 |
+| `langgraph-checkpoint` | 3.0.1 | 2 | 4.1.1 |
+| `langgraph-checkpoint-sqlite` | 3.0.1 | 1 | 3.1.1 |
+| `langgraph-sdk` | 0.3.15 | 1 | 0.4.4 |
+| `orjson` | 3.13.0 | 4 | None listed |
+
+The fix-version column is a minimum candidate inferred from the scanner report, not a validated
+upgrade prescription. Remediation is a separate **RA-16b** gate before framework expansion:
+
+1. Upgrade FastAPI and Starlette as a compatible, constrained set; rerun API, browser and Compose
+   checks. The range-request rejection is defense in depth, not a substitute for remediation.
+2. Resolve a compatible LangGraph, checkpoint, SQLite and SDK package set at patched versions.
+   Test old trusted checkpoints with the candidate serializer or fail closed on incompatible
+   revisions. Never silently reconstruct or reinterpret a checkpoint. Re-run native recovery and
+   crash/duplicate-action proofs across both Python versions.
+3. Investigate the dependency path and advisories for `orjson`. The audit did not list a fixed
+   version; seek an upstream fix or supported, reviewed removal/replacement of the dependency.
+   Do not use an unsupported no-dependencies installation or disable the strict audit.
+4. Re-audit the resolved runtime set, test the built wheel and images and record evidence. Any
+   exception would require an explicit, narrowly scoped, documented security review and user
+   approval; no exceptions have been applied here.
+
+Functional CI on `f40bc78`: both Python suites passed 73 tests and 40 API checks; both Compose
+jobs passed. The Python 3.12 browser check encountered a strict locator ambiguity while awaiting an
+asynchronous token rotation. The following fix-forward commit waits for the specific replacement
+panel and requires a fresh green browser test. See [recovery CI](https://github.com/Fantom-1/RecoverAI/actions/runs/51647182103)
+and [deployment CI](https://github.com/Fantom-1/RecoverAI/actions/runs/51647182102).

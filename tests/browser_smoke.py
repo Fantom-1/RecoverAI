@@ -74,7 +74,9 @@ def smoke():
                     entry.locator("summary").click()
                     page.once("dialog",lambda event:event.accept())
                     entry.get_by_role("button",name="Rotate",exact=True).click()
-                    expect(page.locator("#tokenOutput details")).to_contain_text("recoverai doctor")
+                    # The previous list can contain multiple details while the async rotation
+                    # returns. Wait for the specific replacement-credential panel.
+                    expect(page.locator("#tokenOutput details").filter(has_text="Connection setup")).to_contain_text("recoverai doctor")
                     page.get_by_role("button",name="Manage tokens",exact=True).click()
                     entry=page.locator("#tokenOutput details").filter(has_text=issued_id[:8])
                     entry.locator("summary").click()

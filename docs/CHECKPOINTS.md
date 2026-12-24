@@ -72,7 +72,7 @@ installed in that local environment; the CI benchmark additionally measures nati
 |Reproducible deployment|Fresh-machine Docker Compose start, migration and persistence across restart|Passed CI|
 |Plug-and-play onboarding|One command setup, secure owner/ingestion credential handling and five independent user trials|SDK and doctor implemented; external trials pending|
 |Crash reconciliation|Explicit unresolved state on process loss, native state comparison and auditable operator resolution|Passed CI|
-|Security|Project isolation, token lifecycle, rate limits, retention/deletion, malicious payload tests and dependency review|Partial; local guards implemented, audit and production controls pending|
+|Security|Project isolation, token lifecycle, rate limits, retention/deletion, malicious payload tests and dependency review|Blocked: dependency findings; RA-16b remediation required|
 |OTLP compatibility|Real exporter/collector integration, documented protobuf/compression support or explicit JSON-only limit|Partial|
 |Second native framework|Adapter conformance, checkpoint identity, safe action policy and end-to-end proof|Pending|
 |Recovery benchmark|Repeat runs over failure fixtures with recovery latency, recomputation, cost and safe-refusal rates|Partial|
@@ -146,3 +146,13 @@ risks. The CI dependency audit is a separate strict gate; failures must not be i
 See [security model](SECURITY.md) for threat model, configuration and limitations. Distributed
 quotas, automatic retention, worker revocation, OS image scanning and public hosting security
 are not claimed by this checkpoint.
+
+
+RA-16 first proof at `f40bc78`: local 73 tests passed; [recovery CI](https://github.com/Fantom-1/RecoverAI/actions/runs/51647182103)
+passed both 73-test/40-API-test matrices, but the 3.12 browser check failed on an ambiguous test
+locator during asynchronous token rotation. A fix-forward test adjustment is required. Both
+[Compose backend checks](https://github.com/Fantom-1/RecoverAI/actions/runs/51647182102) passed.
+The [strict dependency audit](https://github.com/Fantom-1/RecoverAI/actions/runs/51647182187) failed
+with 28 reported entries across five packages, 15 distinct IDs. Keep this gate red until reviewed
+remediation is verified. RA-16b is the next priority, ahead of framework expansion; see
+[dependency audit findings](SECURITY.md#ra-16-dependency-audit-findings--release-blocked).

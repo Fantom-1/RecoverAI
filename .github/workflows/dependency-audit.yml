@@ -1,0 +1,21 @@
+name: Dependency audit
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Resolve constrained runtime dependencies in isolation
+        run: python -m pip install --target /tmp/recoverai-audit-deps -c constraints-ci.txt -r requirements-api.txt -r requirements-dev.txt -r requirements-graph.txt
+      - name: Audit the resolved dependency set
+        run: |
+          python -m pip install pip-audit==2.10.1
+          python -m pip_audit --strict --path /tmp/recoverai-audit-deps --progress-spinner off

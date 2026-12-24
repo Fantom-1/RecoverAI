@@ -2,18 +2,22 @@
 import json
 import math
 import re
+import time
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, Response, Depends, Query
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, insert, select, union
+from sqlalchemy import delete, insert, select, union, update
 
 from . import storage as s
 from .projection import project_trace
 from . import otlp
 
 from .contract import schema, validator
+from .security import APIGuard, RateLimit
 bearer = HTTPBearer(auto_error=False)
 max_body = 65536
 
@@ -23,8 +27,14 @@ class Project(BaseModel):
     framework: str = Field(pattern=r"^[A-Za-z0-9_.:-]{1,96}$")
 
 
-def create_app(engine):
+def create_app(engine, *, rate_limit=None, rate_window=60):
     app = FastAPI(title="RecoverAI trace API", version="0.1.0")
+    app.add_middleware(APIGuard,limiter=RateLimit(rate_limit,rate_window))
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(req,exc):
+        # Pydantic's default errors can echo request input, including secrets.
+        return JSONResponse({"detail":"invalid request"},status_code=422)
 
     def credential(auth: HTTPAuthorizationCredentials | None = Depends(bearer)):
         if auth is None or not re.fullmatch(r"[A-Za-z0-9_-]{43}", auth.credentials):
@@ -33,7 +43,8 @@ def create_app(engine):
 
     def owner(key=Depends(credential)):
         with engine.connect() as db:
-            result = db.execute(select(s.owners.c.id).where(s.owners.c.digest == s.digest(key))).scalar_one_or_none()
+            result = db.execute(select(s.owners.c.id).where(s.owners.c.digest == s.digest(key),
+                s.owners.c.expires_at>int(time.time()))).scalar_one_or_none()
         if not result:
             raise HTTPException(403, "owner credential required")
         return result
@@ -63,18 +74,46 @@ def create_app(engine):
             return [dict(r) for r in db.execute(select(s.projects.c.id, s.projects.c.name,
                        s.projects.c.framework).where(s.projects.c.owner == oid)).mappings()]
 
+    @app.post("/api/owner/rotate")
+    def rotate_owner(oid=Depends(owner),key=Depends(credential)):
+        result=s.rotate_owner(engine,oid,key)
+        if result is None:
+            raise HTTPException(409,"owner credential changed or expired")
+        return result
+
     @app.post("/api/projects/{pid}/tokens", status_code=201)
-    def new_token(pid: str, oid=Depends(owner)):
+    def new_token(pid: str, expires_in_days: int=Query(s.TOKEN_DAYS,ge=1,le=365),oid=Depends(owner)):
         tid, key = s.identifier(), s.secret()
+        expiry=s.expiration(expires_in_days)
         with engine.begin() as db:
-            project(db, pid, oid)
-            db.execute(insert(s.tokens).values(id=tid, project=pid, digest=s.digest(key)))
-        return {"id": tid, "token": key}
+            if not s.lock_project(db,pid,oid):
+                raise HTTPException(404,"project not found")
+            db.execute(insert(s.tokens).values(id=tid, project=pid, digest=s.digest(key),expires_at=expiry))
+        return {"id": tid, "token": key,"expires_at":expiry}
+
+    @app.get("/api/projects/{pid}/tokens")
+    def list_tokens(pid: str,oid=Depends(owner)):
+        with engine.connect() as db:
+            project(db,pid,oid)
+            return [dict(r)|{"active":r["expires_at"]>int(time.time())} for r in db.execute(
+                select(s.tokens.c.id,s.tokens.c.expires_at).where(s.tokens.c.project==pid)).mappings()]
+
+    @app.post("/api/projects/{pid}/tokens/{tid}/rotate")
+    def rotate_token(pid: str,tid: str,expires_in_days: int=Query(s.TOKEN_DAYS,ge=1,le=365),oid=Depends(owner)):
+        key,expiry=s.secret(),s.expiration(expires_in_days)
+        with engine.begin() as db:
+            if not s.lock_project(db,pid,oid):
+                raise HTTPException(404,"project not found")
+            if db.execute(update(s.tokens).where(s.tokens.c.project==pid,s.tokens.c.id==tid)
+                .values(digest=s.digest(key),expires_at=expiry)).rowcount!=1:
+                raise HTTPException(404,"ingestion token not found")
+        return {"id":tid,"token":key,"expires_at":expiry}
 
     @app.delete("/api/projects/{pid}/tokens/{tid}", status_code=204)
     def revoke(pid: str, tid: str, oid=Depends(owner)):
         with engine.begin() as db:
-            project(db, pid, oid)
+            if not s.lock_project(db,pid,oid):
+                raise HTTPException(404,"project not found")
             db.execute(delete(s.tokens).where(s.tokens.c.project == pid, s.tokens.c.id == tid))
         return Response(status_code=204)
 
@@ -82,8 +121,7 @@ def create_app(engine):
     def ingestion_status(project_id: str = Query(pattern=r"^[A-Za-z0-9_.:-]{1,96}$"),key=Depends(credential)):
         """A read-only connection check: neither owner nor recovery-worker credentials qualify."""
         with engine.connect() as db:
-            allowed = db.execute(select(s.tokens.c.id).where(s.tokens.c.project==project_id,
-                s.tokens.c.digest==s.digest(key))).first()
+            allowed = s.ingestion_authorized(db,project_id,key)
             if not allowed:
                 raise HTTPException(403,"project ingestion credential required")
             received = (db.execute(select(s.events.c.event_id).where(s.events.c.project==project_id).limit(1)).first()
@@ -117,6 +155,8 @@ def create_app(engine):
             raise HTTPException(403, "project ingestion credential required")
         if result == "conflict":
             raise HTTPException(409, "conflicting immutable event")
+        if result == "deleted":
+            raise HTTPException(410,"execution deleted")
         return Response(status_code=200 if result == "duplicate" else 201)
 
     @app.get("/api/executions")
@@ -158,6 +198,37 @@ def create_app(engine):
     @app.get("/api/executions/{eid}/graph")
     def graph(eid: str, project_id: str, oid=Depends(owner)):
         return project_trace(trace(project_id, eid, oid))
+
+    @app.delete("/api/executions/{eid}",status_code=204)
+    def delete_execution(eid: str,project_id: str,oid=Depends(owner)):
+        with engine.begin() as db:
+            if not s.lock_project(db,project_id,oid):
+                raise HTTPException(404,"project not found")
+            if s.is_deleted(db,project_id,eid):
+                return Response(status_code=204)
+            parent=db.execute(select(s.recoveries.c.id).where(s.recoveries.c.project==project_id,
+                s.recoveries.c.execution==eid)).first()
+            child=db.execute(select(s.recovery_links.c.recovery_id).join(s.recoveries,
+                s.recovery_links.c.recovery_id==s.recoveries.c.id).where(s.recoveries.c.project==project_id,
+                s.recovery_links.c.child_execution==eid)).first()
+            if parent or child:
+                raise HTTPException(409,"recovery-linked execution must be preserved")
+            if eid.startswith(otlp.PREFIX):
+                table=s.otel_spans
+                if not db.execute(select(table.c.span_id).where(table.c.project==project_id,
+                    table.c.execution==eid).limit(1)).first():
+                    raise HTTPException(404,"execution not found")
+            else:
+                table=s.events
+                rows=list(db.execute(select(table.c.payload).where(table.c.project==project_id,
+                    table.c.execution==eid).order_by(table.c.sequence)).scalars())
+                if not rows:
+                    raise HTTPException(404,"execution not found")
+                if not project_trace(rows)["complete"]:
+                    raise HTTPException(409,"incomplete or running trace must be preserved")
+            db.execute(insert(s.deleted_executions).values(project=project_id,execution=eid,deleted_at=int(time.time())))
+            db.execute(delete(table).where(table.c.project==project_id,table.c.execution==eid))
+        return Response(status_code=204)
 
     @app.post("/api/executions/{eid}/diagnose")
     def diagnosis(eid: str, project_id: str, oid=Depends(owner)):

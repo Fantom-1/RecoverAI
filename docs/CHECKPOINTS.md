@@ -72,7 +72,7 @@ installed in that local environment; the CI benchmark additionally measures nati
 |Reproducible deployment|Fresh-machine Docker Compose start, migration and persistence across restart|Passed CI|
 |Plug-and-play onboarding|One command setup, secure owner/ingestion credential handling and five independent user trials|SDK and doctor implemented; external trials pending|
 |Crash reconciliation|Explicit unresolved state on process loss, native state comparison and auditable operator resolution|Passed CI|
-|Security|Project isolation, token lifecycle, rate limits, retention/deletion, malicious payload tests and dependency review|Partial|
+|Security|Project isolation, token lifecycle, rate limits, retention/deletion, malicious payload tests and dependency review|Partial; local guards implemented, audit and production controls pending|
 |OTLP compatibility|Real exporter/collector integration, documented protobuf/compression support or explicit JSON-only limit|Partial|
 |Second native framework|Adapter conformance, checkpoint identity, safe action policy and end-to-end proof|Pending|
 |Recovery benchmark|Repeat runs over failure fixtures with recovery latency, recomputation, cost and safe-refusal rates|Partial|
@@ -132,3 +132,17 @@ backends. Commit 873347a.
 - [Onboarding guide](ONBOARDING.md) documents masked credential entry, source installation and
   limitations. Independent developer trials, distributed fencing, broader adapter support and
   public PyPI publication are not claimed.
+
+RA-15 proof: [recovery CI](https://github.com/Fantom-1/RecoverAI/actions/runs/51644959421) passed
+64 tests and 33 API tests on both Python versions, plus browser onboarding on 3.12.
+[Deployment CI](https://github.com/Fantom-1/RecoverAI/actions/runs/51644959389) passed both backends.
+Commit 086a6a3. Independent developer trials remain pending.
+
+## RA-16 local security hardening
+
+Schema revision 6 adds owner/ingestion credential expiry and tombstones, scoped rotation and
+protected trace deletion. API request limits and redacted errors reduce resource and disclosure
+risks. The CI dependency audit is a separate strict gate; failures must not be ignored.
+See [security model](SECURITY.md) for threat model, configuration and limitations. Distributed
+quotas, automatic retention, worker revocation, OS image scanning and public hosting security
+are not claimed by this checkpoint.

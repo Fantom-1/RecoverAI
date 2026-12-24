@@ -1,6 +1,8 @@
 services:
   api:
     build: .
+    environment:
+      RECOVERAI_REQUESTS_PER_MINUTE: ${RECOVERAI_REQUESTS_PER_MINUTE:-1200}
     ports:
       - "127.0.0.1:${RECOVERAI_PORT:-8765}:8765"
     volumes:

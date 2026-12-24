@@ -1,11 +1,12 @@
 import os
+import time
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from fastapi.testclient import TestClient
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 
 from recoverai import storage as s
 from recoverai.api import create_app
@@ -35,7 +36,7 @@ class TraceAPI(unittest.TestCase):
 
     def clean(self):
         with self.engine.begin() as db:
-            for table in (s.recovery_reconciliation,s.otel_spans,s.recovery_links,s.recovery_audit, s.recoveries, s.events, s.tokens, s.projects, s.owners):
+            for table in (s.deleted_executions,s.recovery_reconciliation,s.otel_spans,s.recovery_links,s.recovery_audit, s.recoveries, s.events, s.tokens, s.projects, s.owners):
                 db.execute(delete(table))
 
     @staticmethod
@@ -82,6 +83,96 @@ class TraceAPI(unittest.TestCase):
         self.assertTrue(status(self.writer).json()["first_event_received"])
         self.assertEqual(self.client.delete(f"/api/projects/{self.pid}/tokens/{self.token_id}",headers=self.owner).status_code,204)
         self.assertEqual(status(self.writer).status_code,403)
+
+    def test_token_expiry_rotation_and_owner_scope(self):
+        route=f"/api/projects/{self.pid}/tokens/{self.token_id}/rotate"
+        self.assertEqual(self.client.post(route,headers=self.other).status_code,404)
+        self.assertEqual(self.client.post(route,headers=self.writer).status_code,403)
+        with self.engine.begin() as db:
+            db.execute(update(s.tokens).where(s.tokens.c.id==self.token_id).values(expires_at=0))
+        self.assertEqual(self.post(self.event(0,"run.started")).status_code,403)
+        self.assertEqual(self.client.get("/api/ingestion/status",headers=self.writer,params={"project_id":self.pid}).status_code,403)
+        row=self.client.post(route+"?expires_in_days=1",headers=self.owner).json()
+        self.assertEqual(row["id"],self.token_id)
+        self.assertGreater(row["expires_at"],int(time.time()))
+        self.assertEqual(self.post(self.event(0,"run.started")).status_code,403)
+        self.assertEqual(self.post(self.event(0,"run.started"),self.auth(row["token"])).status_code,201)
+        listed=self.client.get(f"/api/projects/{self.pid}/tokens",headers=self.owner).json()
+        self.assertEqual(listed,[{"id":self.token_id,"expires_at":row["expires_at"],"active":True}])
+        self.assertEqual(self.client.post(route+"?expires_in_days=0",headers=self.owner).status_code,422)
+
+    def test_owner_rotation_expiration_and_local_restore(self):
+        self.assertEqual(self.client.post("/api/owner/rotate",headers=self.writer).status_code,403)
+        response=self.client.post("/api/owner/rotate",headers=self.owner)
+        self.assertEqual(response.status_code,200)
+        self.assertEqual(response.headers["Cache-Control"],"no-store")
+        result=response.json()
+        new=self.auth(result["token"])
+        self.assertEqual(self.client.get("/api/projects",headers=self.owner).status_code,403)
+        self.assertEqual(self.client.get("/api/projects",headers=new).json()[0]["id"],self.pid)
+        with self.engine.begin() as db:
+            db.execute(update(s.owners).where(s.owners.c.id==result["owner"]).values(expires_at=0))
+        self.assertEqual(self.client.get("/api/projects",headers=new).status_code,403)
+        self.assertEqual(self.client.post("/api/owner/rotate",headers=new).status_code,403)
+        restored=s.rotate_owner(self.engine,result["owner"])
+        self.assertEqual(self.client.get("/api/projects",headers=self.auth(restored["token"])).json()[0]["id"],self.pid)
+        self.assertEqual(self.client.get("/api/projects",headers=new).status_code,403)
+
+    def test_migrate_revision_five_legacy_credentials(self):
+        self.assertEqual(self.post(self.event(0,"run.started")).status_code,201)
+        with self.engine.begin() as db:
+            s.deleted_executions.drop(db)
+            db.exec_driver_sql("ALTER TABLE owners DROP COLUMN expires_at")
+            db.exec_driver_sql("ALTER TABLE tokens DROP COLUMN expires_at")
+            db.execute(update(s.versions).values(version=5))
+        s.migrate(self.engine)
+        s.migrate(self.engine)
+        self.assertEqual(self.client.get("/api/projects",headers=self.owner).status_code,200)
+        self.assertEqual(self.post(self.event(1,"run.completed")).status_code,201)
+        self.assertTrue(self.graph()["complete"])
+
+    def test_trace_deletion_scope_tombstone_and_running_protection(self):
+        route=f"/api/executions/demo?project_id={self.pid}"
+        self.assertEqual(self.post(self.event(0,"run.started")).status_code,201)
+        self.assertEqual(self.client.delete(route,headers=self.owner).status_code,409)
+        self.assertEqual(self.post(self.event(1,"run.completed")).status_code,201)
+        self.assertEqual(self.client.delete(route,headers=self.other).status_code,404)
+        self.assertEqual(self.client.delete(route,headers=self.writer).status_code,403)
+        self.assertEqual(self.client.delete(route,headers=self.owner).status_code,204)
+        self.assertEqual(self.client.delete(route,headers=self.owner).status_code,204)
+        self.assertEqual(self.client.get(route,headers=self.owner).status_code,404)
+        self.assertEqual(self.post(self.event(0,"run.started")).status_code,410)
+        self.assertEqual(self.client.post(f"/api/executions/demo/recovery-proposals?project_id={self.pid}",headers=self.owner,
+            json={"thread":"t","build":"v1"}).status_code,410)
+
+    def test_deletion_races_recovery_registration(self):
+        self.assertEqual(self.post(self.event(0,"run.started")).status_code,201)
+        self.assertEqual(self.post(self.event(1,"run.failed",error_code="TIMEOUT",error_class="TimeoutError")).status_code,201)
+        with ThreadPoolExecutor(2) as pool:
+            deletion=pool.submit(self.client.delete,f"/api/executions/demo?project_id={self.pid}",headers=self.owner)
+            registration=pool.submit(self.client.post,f"/api/executions/demo/recovery-proposals?project_id={self.pid}",headers=self.owner,
+                json={"thread":"t","build":"v1"})
+            pair=(deletion.result().status_code,registration.result().status_code)
+        self.assertIn(pair,[(204,410),(409,201)])
+
+    def test_request_guards_and_redacted_validation(self):
+        self.assertEqual(self.client.get("/",headers={"Range":"bytes=0-1"}).status_code,416)
+        self.assertEqual(self.client.get("/assets/app.js",headers={"Range":"bytes=0-1"}).status_code,416)
+        response=self.client.post("/api/projects",headers=self.owner,json={"name":"test","framework":"PRIVATE SECRET"})
+        self.assertEqual(response.status_code,422)
+        self.assertNotIn("PRIVATE",response.text)
+        self.assertEqual(response.headers["Cache-Control"],"no-store")
+        response=self.client.post("/api/projects",headers=self.owner,content=b"x"*65537)
+        self.assertEqual(response.status_code,413)
+        response=self.client.post("/api/projects",headers=self.owner,content=iter([b"x"*40000,b"x"*40000]))
+        self.assertEqual(response.status_code,413)
+        with TestClient(create_app(self.engine,rate_limit=2)) as limited:
+            for _ in range(2):
+                self.assertEqual(limited.get("/api/projects",headers=self.owner).status_code,200)
+            response=limited.get("/api/projects",headers=self.owner|{"X-Forwarded-For":"198.51.100.7"})
+            self.assertEqual(response.status_code,429)
+            self.assertGreater(int(response.headers["Retry-After"]),0)
+            self.assertEqual(response.headers["Cache-Control"],"no-store")
 
     def test_late_events_and_conflicts(self):
         node = dict(node_id="B",node_name="lookup",attempt_id="b1")

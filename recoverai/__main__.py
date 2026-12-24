@@ -28,14 +28,17 @@ def main():
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--framework",choices=["python","langgraph"],default="python",help="Framework to check with doctor")
     parser.add_argument("--json",action="store_true",help="Output doctor results as JSON")
+    parser.add_argument("--rotate-owner",help="Replace existing owner credential using trusted local database access (owner command only)")
     args = parser.parse_args()
+    if args.rotate_owner and args.command!="owner":
+        parser.error("--rotate-owner is only valid with the owner command")
     if args.command=="doctor":
         from .doctor import doctor
         raise SystemExit(doctor(args.framework,args.json))
     if not 1 <= args.port <= 65535:
         parser.error("port must be between 1 and 65535")
     try:
-        from .storage import make_engine, migrate, create_owner
+        from .storage import make_engine, migrate, create_owner, rotate_owner
     except ModuleNotFoundError:
         parser.exit(2, "Install the server extra: pip install recoverai[server]\n")
     try:
@@ -47,15 +50,21 @@ def main():
         if args.command in ("init", "start"):
             migrate(engine)
         if args.command == "owner":
-            owner, token = create_owner(engine)
-            print(json.dumps({"owner": owner, "token": token}))
+            if args.rotate_owner:
+                result=rotate_owner(engine,args.rotate_owner)
+                if result is None:
+                    parser.exit(2,"Owner ID not found\n")
+                print(json.dumps(result))
+            else:
+                owner, token = create_owner(engine)
+                print(json.dumps({"owner": owner, "token": token}))
         elif args.command in ("start", "serve"):
             try:
                 from .api import create_app
                 import uvicorn
             except ModuleNotFoundError:
                 parser.exit(2, "Install the server extra: pip install recoverai[server]\n")
-            uvicorn.run(create_app(engine), host=args.host, port=args.port, access_log=False)
+            uvicorn.run(create_app(engine), host=args.host, port=args.port, access_log=False, proxy_headers=False)
     finally:
         engine.dispose()
 

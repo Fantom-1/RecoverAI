@@ -52,7 +52,7 @@ class RecoveryAPI(unittest.TestCase):
 
     def clean(self):
         with self.engine.begin() as db:
-            for table in (s.recovery_reconciliation,s.otel_spans,s.recovery_links,s.recovery_audit,s.recoveries,s.events,s.tokens,s.projects,s.owners):
+            for table in (s.deleted_executions,s.recovery_reconciliation,s.otel_spans,s.recovery_links,s.recovery_audit,s.recoveries,s.events,s.tokens,s.projects,s.owners):
                 db.execute(delete(table))
 
     @staticmethod
@@ -263,6 +263,9 @@ class RecoveryAPI(unittest.TestCase):
         self.approved()
         claim=self.client.post("claim",asdict(self.ev))
         child=claim["child_execution"]
+        for protected in (self.eid,child):
+            self.assertEqual(self.http.delete(f"/api/executions/{protected}",headers=self.owner,
+                params={"project_id":self.pid}).status_code,409)
         base=dict(schema_version=1,event_id="child0",project_id=self.pid,execution_id=child,
                   sequence=0,occurred_at="2026-12-23T10:15:00Z",framework="langgraph",
                   framework_version="1",workflow_version="v1",kind="run.started")

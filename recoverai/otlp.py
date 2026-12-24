@@ -69,9 +69,10 @@ def parse(payload):
 def persist(engine, project, key, spans):
     table=s.otel_spans
     with engine.begin() as db:
-        if not db.execute(select(s.tokens.c.id).where(
-            s.tokens.c.project==project,s.tokens.c.digest==s.digest(key))).first():
+        if not s.lock_project(db,project) or not s.ingestion_authorized(db,project,key):
             return "denied"
+        if any(s.is_deleted(db,project,PREFIX+trace) for trace in {span["trace"] for span in spans}):
+            return "deleted"
         try:
             with db.begin_nested():
                 for span in sorted(spans,key=lambda x:(x["trace"],x["span"])):
@@ -147,4 +148,6 @@ def install(app,engine,credential):
             raise HTTPException(403,"Project ingestion credential required")
         if status=="conflict":
             raise HTTPException(409,"Conflicting immutable span")
+        if status=="deleted":
+            raise HTTPException(410,"Execution deleted")
         return {}

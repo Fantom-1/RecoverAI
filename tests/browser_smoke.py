@@ -67,6 +67,20 @@ def smoke():
                     expect(page.locator("#tokenOutput details")).to_contain_text("recoverai doctor")
                     expect(page.locator("#tokenOutput details")).to_contain_text("RECOVERAI_PROJECT_ID="+pid)
                     expect(page.locator("#tokenOutput details")).to_contain_text("<your ingestion token>")
+                    issued_id=page.locator("#tokenOutput p").first.inner_text().split("ID ")[1]
+                    page.locator("#tokenOutput").get_by_role("button",name="Hide").click()
+                    page.get_by_role("button",name="Manage tokens",exact=True).click()
+                    entry=page.locator("#tokenOutput details").filter(has_text=issued_id[:8])
+                    entry.locator("summary").click()
+                    page.once("dialog",lambda event:event.accept())
+                    entry.get_by_role("button",name="Rotate",exact=True).click()
+                    expect(page.locator("#tokenOutput details")).to_contain_text("recoverai doctor")
+                    page.get_by_role("button",name="Manage tokens",exact=True).click()
+                    entry=page.locator("#tokenOutput details").filter(has_text=issued_id[:8])
+                    entry.locator("summary").click()
+                    page.once("dialog",lambda event:event.accept())
+                    entry.get_by_role("button",name="Revoke",exact=True).click()
+                    expect(entry).to_have_count(0)
                     page.locator("#tokenOutput").get_by_role("button",name="Hide").click()
                     page.get_by_role("button",name="failed-run",exact=True).click()
                     expect(page.locator("#runStatus")).to_have_text("failed")
@@ -120,7 +134,7 @@ def smoke():
             thread.join(5)
             sock.close()
             engine.dispose()
-    print("Browser smoke passed: login, connection setup, inspect, approve, refresh, lineage, reconciliation and mobile layout")
+    print("Browser smoke passed: login, connection setup, token rotation/revocation, inspect, approve, refresh, lineage, reconciliation and mobile layout")
 
 
 if __name__=="__main__":

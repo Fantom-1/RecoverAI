@@ -135,7 +135,10 @@ def install_routes(app, engine, credential, owner, project):
             raise HTTPException(409,"OTLP traces are observation-only")
         rid, key = s.identifier(), s.secret()
         with engine.begin() as db:
-            project(db, project_id, oid)
+            if not s.lock_project(db,project_id,oid):
+                raise HTTPException(404,"project not found")
+            if s.is_deleted(db,project_id,eid):
+                raise HTTPException(410,"execution deleted")
             if not db.execute(select(s.events.c.event_id).where(
                 s.events.c.project==project_id,s.events.c.execution==eid)).first():
                 raise HTTPException(404, "execution not found")

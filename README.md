@@ -81,6 +81,7 @@ This is a local engineering alpha. Native recovery is restricted to explicitly r
 - [Phase checkpoints and routing](docs/CHECKPOINTS.md)
 - [Interface design direction](docs/DESIGN.md)
 - [Application onboarding](docs/ONBOARDING.md)
+- [Security and data lifecycle](docs/SECURITY.md)
 - [First sprint](docs/SPRINT.md)
 - [Software requirements](docs/SRS.md)
 - [Canonical event schema](contracts/event.schema.json)
@@ -102,7 +103,7 @@ python -m recoverai serve
 Keep the printed owner token private. Open http://127.0.0.1:8765/docs for the interactive API.
 Authorize with the owner token, create a project, and issue a project-specific ingestion token.
 Use that token to post a v1 event. Switch back to the owner token to inspect the execution.
-The service binds only to loopback. Shared login, token expiry and retention are pending. Only send opaque IDs and bounded metadata, never raw state or credentials.
+The service binds only to loopback. Credentials expire and can be rotated; [manual trace deletion and local rate limits](docs/SECURITY.md) are available. Shared login and automated retention remain pending. Only send opaque IDs and bounded metadata, never raw state or credentials.
 SQLite is the local default. The CI suite also exercises PostgreSQL with a disposable database.
 
 ## Observe an existing LangGraph invocation

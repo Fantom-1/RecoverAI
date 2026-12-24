@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from fastapi.testclient import TestClient
-from sqlalchemy import delete
+from sqlalchemy import delete,update
 from recoverai import storage as s
 from recoverai.api import create_app
 
@@ -32,7 +32,7 @@ class OtlpAPI(unittest.TestCase):
 
     def clean(self):
         with self.engine.begin() as db:
-            for table in (s.recovery_reconciliation,s.otel_spans,s.recovery_links,s.recovery_audit,s.recoveries,s.events,s.tokens,s.projects,s.owners):
+            for table in (s.deleted_executions,s.recovery_reconciliation,s.otel_spans,s.recovery_links,s.recovery_audit,s.recoveries,s.events,s.tokens,s.projects,s.owners):
                 db.execute(delete(table))
 
     @staticmethod
@@ -94,3 +94,15 @@ class OtlpAPI(unittest.TestCase):
         self.assertEqual(self.post(span|{"endTimeUnixNano":"1"}).status_code,400)
         self.assertEqual(self.http.post("/v1/traces",headers=self.writer|{"Content-Type":"application/x-protobuf"},content=b"x").status_code,415)
         self.assertEqual(self.http.post("/v1/traces",headers=self.writer|{"Content-Type":"application/json"},content=b"x"*(1024*1024+1)).status_code,413)
+
+    def test_expiry_and_deleted_batch_is_atomic(self):
+        span=self.span("11"*8)
+        self.assertEqual(self.post(span).status_code,200)
+        route=f"/api/executions/{self.eid}?project_id={self.pid}"
+        self.assertEqual(self.http.delete(route,headers=self.other).status_code,404)
+        self.assertEqual(self.http.delete(route,headers=self.owner).status_code,204)
+        self.assertEqual(self.post(span,span|{"traceId":"cd"*16}).status_code,410)
+        self.assertEqual(self.http.get("/api/executions",headers=self.owner,params={"project_id":self.pid}).json()["items"],[])
+        with self.engine.begin() as db:
+            db.execute(update(s.tokens).where(s.tokens.c.project==self.pid).values(expires_at=0))
+        self.assertEqual(self.post(span).status_code,403)

@@ -2,6 +2,10 @@ name: Recovery checks
 on: [push, pull_request]
 permissions:
   contents: read
+env:
+  LANGSMITH_TRACING: 'false'
+  LANGCHAIN_TRACING_V2: 'false'
+  OTEL_SDK_DISABLED: 'true'
 jobs:
   recovery:
     runs-on: ubuntu-latest

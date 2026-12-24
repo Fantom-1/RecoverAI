@@ -49,7 +49,7 @@ revocation/rotation protocol is not yet implemented.
 - Protected `/api/*` and `/v1/traces` requests use a fixed 60-second window: 1,200 requests per
   directly connected peer by default, 6,000 globally. Counts include unauthenticated requests;
   a full peer table rejects new peers until reset. State is bounded to 4,096 peers per process.
-- Configure `RECOVERAI_REQUESTS_PER_MINUTE` (1Ã¢â‚¬â€œ60,000) for the API process or Compose environment.
+- Configure `RECOVERAI_REQUESTS_PER_MINUTE` (1â€“60,000) for the API process or Compose environment.
   The global limit is five times the peer limit. `429` responses include `Retry-After`.
 - Standard request bodies are limited to 64 KiB, OTLP JSON to 1 MiB and 256 spans per batch.
   Oversize content-length and streamed/chunked standard bodies are rejected; path/query lengths
@@ -110,7 +110,7 @@ body limits, rate-limit reset and legacy schema upgrade. Browser checks exercise
 Do not claim production-grade security until the independent audit, deployment and external usage
 acceptance gates have been completed.
 
-## RA-16 dependency audit findings â€” release blocked
+## RA-16 dependency audit findings — release blocked
 
 The [first strict dependency audit](https://github.com/Fantom-1/RecoverAI/actions/runs/51647182187)
 for commit `f40bc78` reported **28 advisory entries across five packages (15 distinct advisory
@@ -159,3 +159,18 @@ Applications must implement the same guard before opening their trusted native c
 the collector cannot verify the serializer independently. Matching fingerprints are necessary,
 not proof of application schema or checkpoint integrity. Existing workflow build and thread locks
 remain mandatory. No cross-version migration or automatic checkpoint reconstruction is supported.
+
+### Candidate dependency remediation (not yet promoted)
+
+Candidate pins: FastAPI 0.168.4 / Starlette 1.11.2; LangGraph 1.3.4 / checkpoint 4.4.1 /
+SQLite saver 3.2.0 / SDK 0.4.16 / prebuilt 1.1.3 / LangSmith 0.18.3. Upstream LangGraph
+[package metadata](https://github.com/langchain-ai/langgraph/blob/main/libs/langgraph/pyproject.toml)
+and [SQLite saver metadata](https://github.com/langchain-ai/langgraph/blob/main/libs/checkpoint-sqlite/pyproject.toml)
+support this candidate family. The [SDK metadata](https://github.com/langchain-ai/langgraph/blob/main/libs/sdk-py/pyproject.toml)
+and [LangSmith changes](https://github.com/langchain-ai/langsmith-python/releases) indicate
+a supported move from orjson to meteorjson. Remove the obsolete orjson constraint; do not force
+its removal or assume the audit is clean. The resolver and strict audit must establish that the
+vulnerable dependency is absent. No compatibility or audit exceptions are applied.
+
+This candidate is isolated on a branch; promote only after both Python suites, PostgreSQL,
+browser, both Compose deployments and strict dependency audit pass.

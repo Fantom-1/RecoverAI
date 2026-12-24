@@ -17,14 +17,22 @@ Repository = "https://github.com/Fantom-1/RecoverAI"
 
 [project.optional-dependencies]
 server = [
-    "fastapi==0.115.6",
+    "fastapi==0.168.4",
+    "starlette==1.11.2",
     "SQLAlchemy==2.0.43",
     "uvicorn==0.52.4",
     "jsonschema[format-nongpl]==4.25.0",
 ]
 postgres = ["psycopg[binary]==3.3.2"]
-langgraph = ["langgraph==1.0.10", "langgraph-checkpoint-sqlite==3.0.1"]
-dev = ["httpx==0.29.0"]
+langgraph = [
+    "langgraph==1.3.4",
+    "langgraph-checkpoint==4.4.1",
+    "langgraph-checkpoint-sqlite==3.2.0",
+    "langgraph-sdk==0.4.16",
+    "langgraph-prebuilt==1.1.3",
+    "langsmith==0.18.3",
+]
+dev = ["httpx==0.29.0", "httpx2==2.18.1"]
 
 [project.scripts]
 recoverai = "recoverai.__main__:main"

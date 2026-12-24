@@ -46,7 +46,7 @@ class RecoveryAPI(unittest.TestCase):
                                    json={"name":"test","framework":"langgraph"}).json()["id"]
         self.writer=self.auth(self.http.post(f"/api/projects/{self.pid}/tokens",
                                              headers=self.owner).json()["token"])
-        self.ev=Evidence("thread","cp1","v1",("B",),("read",),"TIMEOUT")
+        self.ev=Evidence("thread","cp1","v1",("B",),("read",),"TIMEOUT",runtime="lg-runtime-v1:"+"a"*64)
         self.prepare_trace(self.ev)
         self.register()
 
@@ -69,7 +69,7 @@ class RecoveryAPI(unittest.TestCase):
             ("run.failed",failure)]):
             e=dict(schema_version=1,event_id=f"event{seq}",project_id=self.pid,
                    execution_id=self.eid,sequence=seq,occurred_at="2026-12-23T10:15:00Z",
-                   framework="langgraph",framework_version="1",workflow_version=evidence.build,kind=kind,**extra)
+                   framework="langgraph",framework_version=evidence.runtime,workflow_version=evidence.build,kind=kind,**extra)
             self.assertEqual(self.http.post("/api/executions/events",headers=self.writer,json=e).status_code,201)
 
     def register(self):
@@ -116,6 +116,30 @@ class RecoveryAPI(unittest.TestCase):
         self.approved()
         self.assertEqual(self.client.post("claim",asdict(replace(self.ev,checkpoint="cp2")))["state"],"stale")
         self.assertEqual(self.request("claim",self.worker,asdict(self.ev)).status_code,409)
+
+    def test_runtime_mismatch_blocks_proposal(self):
+        with self.engine.begin() as db:
+            for row in db.execute(select(s.events)).mappings():
+                if row["project"] == self.pid:
+                    payload = dict(row["payload"], framework_version="1.0.10")
+                    db.execute(update(s.events).where(s.events.c.project == self.pid,
+                               s.events.c.execution == self.eid,
+                               s.events.c.sequence == payload["sequence"]).values(payload=payload))
+        self.assertEqual(propose(self.client,lambda:self.ev,nullcontext)["state"],"blocked")
+        self.assertEqual(self.request("approve").status_code,409)
+
+    def test_runtime_change_after_approval(self):
+        self.approved()
+        changed=replace(self.ev,runtime="lg-runtime-v1:"+"b"*64)
+        calls=[]
+        self.assertEqual(recover(self.client,lambda:changed,lambda:calls.append(1),
+                                 lambda _: (True,True),nullcontext)["state"],"stale")
+        self.assertEqual(calls,[])
+
+    def test_missing_runtime_rejected(self):
+        body=asdict(self.ev)
+        del body["runtime"]
+        self.assertEqual(self.request("evidence",self.worker,body).status_code,422)
 
     def test_parallel_claim(self):
         self.approved()

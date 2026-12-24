@@ -1,5 +1,5 @@
 """Synchronous LangGraph observation adapter. Recovery remains native-worker only."""
-from importlib.metadata import version
+from .runtime import native_runtime
 import re
 
 from langchain_core.callbacks import BaseCallbackHandler
@@ -39,7 +39,7 @@ class Callback(BaseCallbackHandler):
 
 def invoke(graph, inputs, *, sink, build, config=None, capture_checkpoint=False, execution_id=None, **kwargs):
     """Observe invoke with callback-list config. Does not change graph or persist raw state."""
-    trace = Trace(sink,"langgraph",version("langgraph"),build)
+    trace = Trace(sink,"langgraph",native_runtime(),build)
     if execution_id is not None:
         if not re.fullmatch(r"[A-Za-z0-9_.:-]{1,96}",execution_id):
             raise ValueError("execution_id must be an opaque identifier")

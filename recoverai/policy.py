@@ -13,6 +13,7 @@ class Evidence:
     effects: tuple[str, ...]
     failure: str
     complete: bool = True
+    runtime: str = ""
 
     def route(self):
         if not self.complete or not all((self.thread, self.checkpoint, self.build)):

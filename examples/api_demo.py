@@ -11,6 +11,7 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 
 from recoverai.langgraph_adapter import invoke
 from recoverai.sdk import EventSink
+from recoverai.runtime import check_sqlite_runtime
 from recoverai.worker import RecoveryClient, collector_opener, propose, recover
 from .restart import build, evidence
 
@@ -30,6 +31,7 @@ def main():
     parser.add_argument("folder",type=Path)
     args=parser.parse_args()
     args.folder.mkdir(parents=True,exist_ok=True)
+    check_sqlite_runtime(args.folder, create=args.action == "start")
     cfg={"configurable":{"thread_id":"demo"}}
 
     @contextmanager

@@ -11,6 +11,7 @@ from . import storage as s
 from .policy import Evidence
 from .projection import project_trace
 from .diagnosis import diagnose
+from .runtime import RUNTIME_PATTERN
 
 
 class NativeEvidence(BaseModel):
@@ -22,10 +23,11 @@ class NativeEvidence(BaseModel):
     effects: list[Literal["read", "write", "unknown"]] = Field(max_length=64)
     failure: Literal["TIMEOUT", "UNKNOWN", "INTERRUPT"]
     complete: bool
+    runtime: str = Field(pattern=RUNTIME_PATTERN)
 
     def native(self):
         return Evidence(self.thread, self.checkpoint, self.build, tuple(self.pending),
-                        tuple(self.effects), self.failure, self.complete)
+                        tuple(self.effects), self.failure, self.complete, self.runtime)
 
 
 class Result(BaseModel):
@@ -90,6 +92,7 @@ def trace_matches(db, row, evidence):
     return (graph["complete"] and graph["status"] == "failed"
             and rows[0]["framework"] == "langgraph"
             and rows[0]["workflow_version"] == evidence.build
+            and rows[0]["framework_version"] == evidence.runtime
             and diagnose(rows)["failure_type"] == "TIMEOUT"
             and failed == evidence.pending
             and bool(graph["checkpoints"])
@@ -205,6 +208,10 @@ def install_routes(app, engine, credential, owner, project):
             if row["expires_at"]<=int(time.time()):
                 transition(db,rid,"review","expired")
                 return {"state":"expired"}
+            # Old approvals have no runtime provenance and cannot be promoted.
+            if not (row["evidence"] or {}).get("runtime"):
+                transition(db,rid,"review","blocked")
+                return {"state":"blocked"}
             transition(db,rid,"review","approved")
             return {"state":"approved"}
 

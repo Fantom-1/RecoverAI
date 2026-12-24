@@ -42,7 +42,7 @@ def smoke():
                 writer=post(f"/api/projects/{pid}/tokens",owner)["token"]
                 base=dict(schema_version=1,project_id=pid,execution_id="failed-run",
                           occurred_at="2026-12-23T10:15:00Z",framework="langgraph",
-                          framework_version="1",workflow_version="v1")
+                          framework_version="lg-runtime-v1:"+"a"*64,workflow_version="v1")
                 node=dict(node_id="lookup",node_name="lookup",attempt_id="a")
                 failure=dict(error_code="TIMEOUT",error_class="TimeoutError")
                 for i,(kind,extra) in enumerate([("run.started",{}),("node.started",node),
@@ -53,7 +53,7 @@ def smoke():
                           {"thread":"t","build":"v1"})
                 route="/api/recoveries/"+plan["id"]
                 evidence=dict(thread="t",checkpoint="cp",build="v1",pending=["lookup"],
-                              effects=["read"],failure="TIMEOUT",complete=True)
+                              effects=["read"],failure="TIMEOUT",complete=True,runtime=base["framework_version"])
                 assert post(route+"/evidence",plan["worker_token"],evidence)["state"]=="review"
                 chrome=shutil.which("google-chrome") or shutil.which("chromium")
                 assert chrome,"Chromium executable unavailable"

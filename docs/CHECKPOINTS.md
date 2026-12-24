@@ -156,3 +156,12 @@ The [strict dependency audit](https://github.com/Fantom-1/RecoverAI/actions/runs
 with 28 reported entries across five packages, 15 distinct IDs. Keep this gate red until reviewed
 remediation is verified. RA-16b is the next priority, ahead of framework expansion; see
 [dependency audit findings](SECURITY.md#ra-16-dependency-audit-findings--release-blocked).
+
+## RA-16b runtime compatibility
+
+The native evidence contract now requires a runtime fingerprint, checked against the original trace
+and again at claim. Legacy traces remain inspectable; missing or changed runtime provenance
+blocks recovery rather than silently attempting a migration. The SQLite reference demos refuse
+unmarked or mismatched stores before opening the native database. Tests cover missing evidence,
+runtime mismatch before approval, changed runtime after approval, and legacy local stores.
+Dependency remediation and fresh strict CI evidence remain separate release requirements.

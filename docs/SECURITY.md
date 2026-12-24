@@ -49,7 +49,7 @@ revocation/rotation protocol is not yet implemented.
 - Protected `/api/*` and `/v1/traces` requests use a fixed 60-second window: 1,200 requests per
   directly connected peer by default, 6,000 globally. Counts include unauthenticated requests;
   a full peer table rejects new peers until reset. State is bounded to 4,096 peers per process.
-- Configure `RECOVERAI_REQUESTS_PER_MINUTE` (1â€“60,000) for the API process or Compose environment.
+- Configure `RECOVERAI_REQUESTS_PER_MINUTE` (1Ã¢â‚¬â€œ60,000) for the API process or Compose environment.
   The global limit is five times the peer limit. `429` responses include `Retry-After`.
 - Standard request bodies are limited to 64 KiB, OTLP JSON to 1 MiB and 256 spans per batch.
   Oversize content-length and streamed/chunked standard bodies are rejected; path/query lengths
@@ -110,7 +110,7 @@ body limits, rate-limit reset and legacy schema upgrade. Browser checks exercise
 Do not claim production-grade security until the independent audit, deployment and external usage
 acceptance gates have been completed.
 
-## RA-16 dependency audit findings — release blocked
+## RA-16 dependency audit findings â€” release blocked
 
 The [first strict dependency audit](https://github.com/Fantom-1/RecoverAI/actions/runs/51647182187)
 for commit `f40bc78` reported **28 advisory entries across five packages (15 distinct advisory
@@ -146,3 +146,16 @@ jobs passed. The Python 3.12 browser check encountered a strict locator ambiguit
 asynchronous token rotation. The following fix-forward commit waits for the specific replacement
 panel and requires a fresh green browser test. See [recovery CI](https://github.com/Fantom-1/RecoverAI/actions/runs/51647182103)
 and [deployment CI](https://github.com/Fantom-1/RecoverAI/actions/runs/51647182102).
+
+## RA-16b checkpoint compatibility guard
+
+Native recoveries now bind their evidence to an opaque runtime fingerprint covering Python
+major/minor and LangGraph, checkpoint, SQLite saver, LangChain core and installed serializer
+distributions. The trace and current worker evidence must agree at proposal and claim. Legacy
+traces remain readable, but proposals without runtime provenance cannot be approved or claimed.
+The supplied SQLite demo stores a runtime manifest before creating its native database and
+refuses an existing store with missing or mismatched provenance before loading a checkpoint.
+Applications must implement the same guard before opening their trusted native checkpoint store;
+the collector cannot verify the serializer independently. Matching fingerprints are necessary,
+not proof of application schema or checkpoint integrity. Existing workflow build and thread locks
+remain mandatory. No cross-version migration or automatic checkpoint reconstruction is supported.

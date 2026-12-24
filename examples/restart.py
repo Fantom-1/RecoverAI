@@ -8,6 +8,7 @@ from typing import TypedDict
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
 from recoverai.policy import Evidence, Journal
+from recoverai.runtime import native_runtime, check_sqlite_runtime
 
 
 class State(TypedDict):
@@ -48,11 +49,12 @@ def evidence(snapshot):
         task = snapshot.tasks[0]
         valid = task.name == "B" and not task.interrupts and "TimeoutError" in str(task.error)
     return Evidence(config["thread_id"], config.get("checkpoint_id", ""), "abc-v1",
-                    snapshot.next, ("read", "read"), "TIMEOUT", bool(valid))
+                    snapshot.next, ("read", "read"), "TIMEOUT", bool(valid), native_runtime())
 
 
 def run(folder, action):
     folder.mkdir(parents=True, exist_ok=True)
+    check_sqlite_runtime(folder, create=action == "start")
     config = {"configurable": {"thread_id": "demo"}}
     with closing(sqlite3.connect(folder / "lock.db")) as lock, \
          closing(sqlite3.connect(folder / "calls.db")) as ledger, \

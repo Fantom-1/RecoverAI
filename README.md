@@ -4,6 +4,24 @@
 
 RecoverAI is a local-first experiment in human-approved recovery for AI agents. The first milestone resumes a failed LangGraph workflow from SQLite and blocks an uncertain external write.
 
+## Start RecoverAI locally
+
+With Docker running, clone this repository and run:
+
+```sh
+docker compose up --build -d --wait
+docker compose exec -T api recoverai owner
+```
+
+Open http://127.0.0.1:8765 and connect using the owner token. Create a project, issue an ingestion
+token and connect your application. Keep the owner token private; the owner command creates a
+new account each time, so reuse your existing token after restart. SQLite is the default and persists
+in a named volume. PostgreSQL is available through a Compose override.
+
+Without Docker, install `.[server]` in a virtual environment and run `recoverai start` followed by
+`recoverai owner` in a second terminal. See the [deployment guide](docs/DEPLOYMENT.md) for full
+instructions, PostgreSQL, upgrades and troubleshooting.
+
 ## Try the recovery proof
 
 Use Python 3.12 or 3.13 in a fresh virtual environment. No model key, hosted service or Docker installation is required.
@@ -36,7 +54,7 @@ The restart test skips when LangGraph is absent. CI checks for the SQLite integr
 
 ## Limits
 
-This is a single-host prototype for a fixed graph. The effect declarations are explicit test assumptions. A crash after dispatch leaves a non-reclaimable record needing manual reconciliation. There is no general-purpose SDK, multi-user authentication, hosted dashboard or production recovery worker yet.
+This is a local engineering alpha. Native recovery is restricted to explicitly registered compatible LangGraph checkpoints and effect declarations. A crash after dispatch leaves a non-reclaimable record needing manual reconciliation. Shared login, a production recovery worker and hosted multi-tenant deployment are pending.
 
 ## Development
 

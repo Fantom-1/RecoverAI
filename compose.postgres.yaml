@@ -1,0 +1,25 @@
+# Optional PostgreSQL backend. Do not publish its database port.
+services:
+  api:
+    environment:
+      RECOVERAI_POSTGRES_HOST: db
+      RECOVERAI_POSTGRES_PASSWORD: ${RECOVERAI_DB_PASSWORD:?Set a strong RECOVERAI_DB_PASSWORD first}
+    depends_on:
+      db:
+        condition: service_healthy
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: recoverai
+      POSTGRES_DB: recoverai
+      POSTGRES_PASSWORD: ${RECOVERAI_DB_PASSWORD:?Set a strong RECOVERAI_DB_PASSWORD first}
+    volumes:
+      - recoverai-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "recoverai", "-d", "recoverai"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+volumes:
+  recoverai-postgres:

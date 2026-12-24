@@ -1,0 +1,9 @@
+**
+!pyproject.toml
+!README.md
+!LICENSE
+!constraints-ci.txt
+!recoverai/
+!recoverai/**
+**/__pycache__
+**/*.pyc

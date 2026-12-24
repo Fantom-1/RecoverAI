@@ -69,8 +69,8 @@ installed in that local environment; the CI benchmark additionally measures nati
 
 |Gate|Acceptance evidence|Status|
 |---|---|---|
-|Reproducible deployment|Fresh-machine Docker Compose start, migration and persistence across restart|Pending|
-|Plug-and-play onboarding|One command setup, secure owner/ingestion credential handling and five independent user trials|Pending|
+|Reproducible deployment|Fresh-machine Docker Compose start, migration and persistence across restart|Implemented; container CI gate|
+|Plug-and-play onboarding|One command setup, secure owner/ingestion credential handling and five independent user trials|Partial; external trials pending|
 |Crash reconciliation|Explicit unresolved state on process loss, native state comparison and auditable operator resolution|Pending|
 |Security|Project isolation, token lifecycle, rate limits, retention/deletion, malicious payload tests and dependency review|Partial|
 |OTLP compatibility|Real exporter/collector integration, documented protobuf/compression support or explicit JSON-only limit|Partial|
@@ -80,3 +80,14 @@ installed in that local environment; the CI benchmark additionally measures nati
 
 No automatic retry of an uncertain dispatch is allowed. Release readiness is based on the
 acceptance evidence, not the number of commits or tests.
+
+
+## RA-13 deployment gate
+
+- `recoverai start` migrates before serving and refuses unsupported revisions. It does not emit
+  credentials; `recoverai owner` provisions explicitly from a trusted terminal.
+- Local Compose defaults to SQLite and a loopback-only port; the PostgreSQL override requires an
+  operator-supplied password and does not publish the database port.
+- Deployment CI validates both images and credentials/trace persistence across container recreation.
+- Promotion requires both Compose jobs and the full recovery matrix to pass. Five independent
+  onboarding trials, public hosting hardening and digest-pinned images remain release gates.

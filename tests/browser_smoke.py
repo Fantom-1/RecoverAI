@@ -83,6 +83,30 @@ def smoke():
                     expect(page.locator("#runStatus")).to_have_text("completed")
                     page.get_by_role("button",name="Original failed run").click()
                     expect(page.locator("#runTitle")).to_have_text("failed-run")
+                    # A separate recovery loses its worker after dispatch: use the actual UI to close it.
+                    for i,(kind,extra) in enumerate([("run.started",{}),("node.started",node),
+                        ("node.failed",node|failure),("checkpoint.saved",{"thread_ref":"t2","checkpoint_ref":"cp2"}),
+                        ("run.failed",failure)]):
+                        post("/api/executions/events",writer,base|dict(execution_id="lost-run",sequence=i,
+                            event_id=f"lost{i}",kind=kind)|extra)
+                    lost=post(f"/api/executions/lost-run/recovery-proposals?project_id={pid}",owner,{"thread":"t2","build":"v1"})
+                    lost_route="/api/recoveries/"+lost["id"]
+                    lost_evidence=evidence|{"thread":"t2","checkpoint":"cp2"}
+                    post(lost_route+"/evidence",lost["worker_token"],lost_evidence)
+                    post(lost_route+"/approve",owner)
+                    post(lost_route+"/claim",lost["worker_token"],lost_evidence)
+                    page.get_by_role("button",name="Refresh",exact=True).click()
+                    page.get_by_role("button",name="lost-run",exact=True).click()
+                    page.once("dialog",lambda event:event.accept())
+                    page.get_by_role("button",name="Mark unresolved",exact=True).click()
+                    expect(page.get_by_role("button",name="Record manual resolution")).to_be_visible()
+                    page.get_by_label("Evidence reference (opaque ID)").fill("browser-incident")
+                    page.get_by_label("I confirmed the original worker is stopped.").check()
+                    page.once("dialog",lambda event:event.accept())
+                    page.get_by_role("button",name="Record manual resolution").click()
+                    expect(page.locator("#recovery")).to_contain_text("Manually closed")
+                    expect(page.locator("#recovery")).to_contain_text("Operator outcome: unknown")
+                    expect(page.get_by_role("button",name="Approve recovery",exact=True)).to_have_count(0)
                     page.set_viewport_size({"width":390,"height":844})
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"),"mobile overflow"
                     browser.close()
@@ -91,7 +115,7 @@ def smoke():
             thread.join(5)
             sock.close()
             engine.dispose()
-    print("Browser smoke passed: login, inspect, approve, refresh, lineage and mobile layout")
+    print("Browser smoke passed: login, inspect, approve, refresh, lineage, reconciliation and mobile layout")
 
 
 if __name__=="__main__":

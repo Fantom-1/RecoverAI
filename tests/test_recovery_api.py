@@ -52,7 +52,7 @@ class RecoveryAPI(unittest.TestCase):
 
     def clean(self):
         with self.engine.begin() as db:
-            for table in (s.otel_spans,s.recovery_links,s.recovery_audit,s.recoveries,s.events,s.tokens,s.projects,s.owners):
+            for table in (s.recovery_reconciliation,s.otel_spans,s.recovery_links,s.recovery_audit,s.recoveries,s.events,s.tokens,s.projects,s.owners):
                 db.execute(delete(table))
 
     @staticmethod
@@ -154,8 +154,101 @@ class RecoveryAPI(unittest.TestCase):
             recover(self.client,lambda:self.ev,lambda:calls.append("twice"),lambda _: (True,True),nullcontext)
         self.assertEqual(calls,["once"])
 
+    def mark(self, **extra):
+        return self.request("mark-unresolved",body={"reason":"worker_unreachable",
+            "acknowledge_no_retry":True} | extra)
+
+    def resolution(self, **extra):
+        return {"worker_stopped":True,"outcome":"confirmed_not_applied",
+            "effect_status":"not_applied","evidence_ref":"incident-1",
+            "observation":{"thread":"thread","build":"v1","checkpoint":"cp1","terminal":False}} | extra
+
+    def plan(self):
+        return self.http.get(f"/api/recoveries/{self.rid}",headers=self.owner).json()
+
+    def test_manual_resolution_scope_and_evidence(self):
+        self.assertEqual(self.mark().status_code,409)
+        self.approved()
+        claim=self.client.post("claim",asdict(self.ev))
+        with self.engine.begin() as db:
+            db.execute(update(s.recovery_audit).where(s.recovery_audit.c.recovery_id==self.rid,
+                s.recovery_audit.c.state=="dispatched").values(at_ms=0))
+        self.assertTrue(self.plan()["review_recommended"])
+        self.assertEqual(self.plan()["state"],"dispatched")  # Age is only a hint.
+        self.assertEqual(self.request("mark-unresolved",self.other,{"reason":"worker_unreachable","acknowledge_no_retry":True}).status_code,404)
+        self.assertEqual(self.request("mark-unresolved",self.worker,{"reason":"worker_unreachable","acknowledge_no_retry":True}).status_code,403)
+        self.assertEqual(self.mark(acknowledge_no_retry=False).status_code,422)
+        self.assertEqual(self.mark(acknowledge_no_retry=1).status_code,422)
+        self.assertEqual(self.request("reconcile",body=self.resolution()).status_code,409)
+        self.assertEqual(self.mark().json(),{"state":"unresolved"})
+        self.assertEqual(self.mark().status_code,409)
+        self.assertEqual(self.request("report",self.worker,dict(claim=claim["claim"],terminal=True,verified=True)).status_code,409)
+        self.assertEqual(self.request("reconcile",self.other,self.resolution()).status_code,404)
+        self.assertEqual(self.request("reconcile",self.worker,self.resolution()).status_code,403)
+        for invalid in (self.resolution(worker_stopped=False),self.resolution(worker_stopped=1),
+                        self.resolution(effect_status="unknown"),self.resolution(observation=None),
+                        self.resolution(outcome="confirmed_completed"),self.resolution(evidence_ref="raw data!"),
+                        self.resolution(observation={"thread":"other","build":"v1","checkpoint":"cp1","terminal":False})):
+            self.assertEqual(self.request("reconcile",body=invalid).status_code,422)
+        self.assertEqual(self.request("reconcile",body=self.resolution()).json(),
+            {"state":"reconciled","outcome":"confirmed_not_applied","checkpoint_comparison":"unchanged"})
+        plan=self.plan()
+        self.assertEqual(plan["state"],"reconciled")
+        self.assertEqual([x["action"] for x in plan["reconciliation"]],["mark_unresolved","reconcile"])
+        self.assertEqual(plan["reconciliation"][-1]["record"]["source"],"operator_attestation")
+        self.assertNotIn("verified",[x["state"] for x in plan["audit"]])
+        for endpoint,headers,body in [("claim",self.worker,asdict(self.ev)),("approve",self.owner,None),
+                  ("reject",self.owner,None),("reconcile",self.owner,self.resolution())]:
+            self.assertEqual(self.request(endpoint,headers,body).status_code,409)
+        child_event=dict(schema_version=1,event_id="late-child",project_id=self.pid,
+            execution_id=claim["child_execution"],sequence=0,occurred_at="2026-12-23T10:15:00Z",
+            framework="langgraph",framework_version="1",workflow_version="v1",kind="run.started")
+        self.assertEqual(self.http.post("/api/executions/events",headers=self.worker,json=child_event).status_code,403)
+        self.assertEqual(self.http.post(f"/api/executions/{self.eid}/recovery-proposals",params={"project_id":self.pid},
+            headers=self.owner,json={"thread":"thread","build":"v1"}).status_code,409)
+
+    def test_manual_unknown_and_concurrent_closure(self):
+        self.approved()
+        claim=self.client.post("claim",asdict(self.ev))
+        self.assertEqual(self.client.post("report",dict(claim=claim["claim"],terminal=False,verified=False))["state"],"unresolved")
+        body=self.resolution(outcome="unknown",observation=None,effect_status="unknown")
+        with ThreadPoolExecutor(6) as pool:
+            responses=list(pool.map(lambda _:self.request("reconcile",body=body),range(12)))
+        self.assertEqual(sum(r.status_code==200 for r in responses),1)
+        self.assertTrue(all(r.status_code in (200,409) for r in responses))
+        plan=self.plan()
+        self.assertEqual(plan["reconciliation"][0]["record"]["outcome"],"unknown")
+        self.assertEqual(plan["reconciliation"][0]["record"]["checkpoint_comparison"],"unavailable")
+        self.assertEqual([e["state"] for e in plan["audit"]].count("reconciled"),1)
+
+    def test_worker_report_races_operator(self):
+        self.approved()
+        claim=self.client.post("claim",asdict(self.ev))
+        with ThreadPoolExecutor(2) as pool:
+            a=pool.submit(self.mark)
+            b=pool.submit(self.request,"report",self.worker,dict(claim=claim["claim"],terminal=True,verified=True))
+            outcomes=[a.result().status_code,b.result().status_code]
+        self.assertEqual(sorted(outcomes),[200,409])
+        plan=self.plan()
+        self.assertEqual(plan["state"],"unresolved" if outcomes[0]==200 else "verified")
+        self.assertEqual(len(plan["reconciliation"]),int(outcomes[0]==200))
+        self.assertEqual(self.request("claim",self.worker,asdict(self.ev)).status_code,409)
+
+    def test_migrate_revision_four_preserves_dispatched(self):
+        self.approved()
+        self.client.post("claim",asdict(self.ev))
+        with self.engine.begin() as db:
+            s.recovery_reconciliation.drop(db)
+            db.execute(update(s.versions).values(version=4))
+        s.migrate(self.engine)
+        s.migrate(self.engine)
+        self.assertEqual(self.plan()["state"],"dispatched")
+        self.assertEqual(self.mark().status_code,200)
+        self.assertEqual(self.request("claim",self.worker,asdict(self.ev)).status_code,409)
+
     def test_migration_from_revision_one(self):
         with self.engine.begin() as db:
+            s.recovery_reconciliation.drop(db)
             s.recovery_links.drop(db)
             s.recovery_audit.drop(db)
             s.recoveries.drop(db)
@@ -248,6 +341,12 @@ recover(Client(),lambda:ev,resume,lambda _: (True,True),lock)
         second=subprocess.run([sys.executable,"-c",script],input=json.dumps(data),text=True,
                               capture_output=True,timeout=30)
         self.assertEqual(second.returncode,41,second.stderr)
+        self.assertEqual(self.mark().status_code,200)
+        self.assertEqual(self.request("reconcile",body=self.resolution(outcome="unknown",observation=None,
+            effect_status="unknown")).status_code,200)
+        third=subprocess.run([sys.executable,"-c",script],input=json.dumps(data),text=True,
+                             capture_output=True,timeout=30)
+        self.assertEqual(third.returncode,41,third.stderr)
         ledger=self.folder/"crash-ledger.db"
         if stage=="before":
             self.assertFalse(ledger.exists())

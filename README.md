@@ -140,7 +140,7 @@ The local dashboard is a dependency-free HTML/CSS/JS preview. The worker uses tr
 developer-registered callbacks and all original invocations must share the native thread lock.
 The API deliberately allows only one recovery registration per project/thread, never automatically
 reassigns a dispatched command, and stores only a scoped worker-token hash and claim hash.
-A worker lost after dispatch requires manual reconciliation. Full production worker orchestration,
+A worker lost after dispatch requires [manual reconciliation](docs/RECOVERY.md); closing a case never authorizes another claim. Full production worker orchestration,
 multiple recovery revisions, and broader framework support remain open.
 
 ## Install from source
@@ -164,7 +164,7 @@ A successful claim reserves a unique child execution ID. The scoped worker crede
 publish events for that child only, using the same project and workflow build. Project ingestion
 credentials cannot publish to a reserved child. The dashboard links the original failure with
 the resumed trace and displays its completeness separately from native application verification.
-Older recovery records remain readable after `recoverai init` upgrades the database to revision 3.
+Older recovery records remain readable after `recoverai init` upgrades the database to the current schema revision.
 
 ### Observe another Python agent framework
 
@@ -211,7 +211,7 @@ reserved `otel:` execution prefix, support delayed parents and cannot authorize
 recovery. Project credentials cannot submit canonical events under that prefix.
 Batches are capped at 1 MiB and 256 spans, and conflicting span replays roll back
 the batch. Protobuf, gRPC, compression and live exporter compatibility are pending.
-Run `recoverai init` before serving to upgrade existing databases to revision 4.
+Run `recoverai init` before serving to upgrade existing databases to the current schema revision.
 The bridge follows the JSON subset described in the [OTLP specification](https://opentelemetry.io/docs/specs/otlp/).
 
 
@@ -222,3 +222,9 @@ The benchmark measures bounded SDK enqueue overhead, sequential API ingestion an
 LangGraph is installed) native checkpoint resume. See [delivery checkpoints](docs/CHECKPOINTS.md)
 for measured results and limitations. CI also kills test worker processes before and after
 a durable test action to verify that dispatched recovery is never automatically reassigned.
+
+## Reconcile a lost worker
+
+Use the dashboard to mark a dispatched recovery unresolved and record a scoped operator attestation
+after inspecting native state and external effects. Closing a case does not stop a worker, verify
+automatically or enable retry. See the [reconciliation guide](docs/RECOVERY.md).

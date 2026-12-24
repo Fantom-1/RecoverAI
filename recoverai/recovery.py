@@ -41,6 +41,39 @@ class Registration(BaseModel):
     build: str = Field(pattern=r"^[A-Za-z0-9_.:-]{1,96}$")
 
 
+class MarkUnresolved(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    reason: Literal["worker_unreachable", "report_lost", "operator_stopped"]
+    acknowledge_no_retry: bool
+
+
+class CheckpointObservation(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    thread: str = Field(pattern=r"^[A-Za-z0-9_.:-]{1,96}$")
+    build: str = Field(pattern=r"^[A-Za-z0-9_.:-]{1,96}$")
+    checkpoint: str = Field(pattern=r"^[A-Za-z0-9_.:-]{1,96}$")
+    terminal: bool
+
+
+class ManualResolution(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    outcome: Literal["confirmed_completed", "confirmed_not_applied", "unknown"]
+    worker_stopped: bool
+    effect_status: Literal["not_applicable", "not_applied", "applied", "unknown"]
+    observation: CheckpointObservation | None = None
+    evidence_ref: str = Field(pattern=r"^[A-Za-z0-9_.:-]{1,96}$")
+
+
+def compare_checkpoint(row, observation):
+    if observation is None:
+        return "unavailable"
+    if (observation.thread, observation.build) != (row["thread"], row["build"]):
+        return "incompatible"
+    if observation.checkpoint == row["evidence"]["checkpoint"]:
+        return "unchanged"
+    return "different"  # Opaque IDs do not prove monotonic advancement.
+
+
 def audit(db, rid, state):
     db.execute(insert(s.recovery_audit).values(id=s.identifier(), recovery_id=rid,
                                               state=state, at_ms=int(time.time()*1000)))
@@ -92,6 +125,10 @@ def install_routes(app, engine, credential, owner, project):
             raise HTTPException(409, "recovery state changed")
         audit(db, rid, after)
 
+    def record_reconciliation(db, rid, action, oid, record):
+        db.execute(insert(s.recovery_reconciliation).values(recovery_id=rid, action=action,
+            owner_id=oid, at_ms=int(time.time()*1000), record=record))
+
     @app.post("/api/executions/{eid}/recovery-proposals",status_code=201)
     def register(eid: str, project_id: str, body: Registration, oid=Depends(owner)):
         if eid.startswith("otel:"):
@@ -131,7 +168,15 @@ def install_routes(app, engine, credential, owner, project):
                 s.events.c.project == row["project"],s.events.c.execution == child
             ).order_by(s.events.c.sequence)).scalars()) if child else []
             trace = project_trace(child_rows) if child_rows else None
+            reconciliation = list(db.execute(select(s.recovery_reconciliation.c.action,
+                s.recovery_reconciliation.c.owner_id,s.recovery_reconciliation.c.at_ms,
+                s.recovery_reconciliation.c.record).where(s.recovery_reconciliation.c.recovery_id==rid)
+                .order_by(s.recovery_reconciliation.c.at_ms,s.recovery_reconciliation.c.action.desc())).mappings())
+            dispatched_at = next((e["at_ms"] for e in entries if e["state"]=="dispatched"),None)
+            age = max(0,int(time.time()*1000)-dispatched_at) if dispatched_at is not None and row["state"]=="dispatched" else None
             return view(row) | {"audit":[dict(e) for e in entries],
+                "reconciliation":[dict(e) for e in reconciliation],"dispatch_age_ms":age,
+                "review_recommended":age is not None and age>=300_000,
                 "child_execution":child,"child_trace":None if trace is None else
                     {"status":trace["status"],"complete":trace["complete"]}}
 
@@ -199,3 +244,39 @@ def install_routes(app, engine, credential, owner, project):
             status="verified" if body.terminal and body.verified else "unresolved"
             transition(db,rid,"dispatched",status)
             return {"state":status}
+
+    @app.post("/api/recoveries/{rid}/mark-unresolved")
+    def mark_unresolved(rid: str, body: MarkUnresolved, oid=Depends(owner)):
+        """An operator records uncertainty; this is not cancellation or a new claim."""
+        if not body.acknowledge_no_retry:
+            raise HTTPException(422,"acknowledge that the dispatch cannot be retried")
+        with engine.begin() as db:
+            row=owned(db,rid,oid)
+            if row["state"]!="dispatched":
+                raise HTTPException(409,"only dispatched recoveries can be marked unresolved")
+            transition(db,rid,"dispatched","unresolved")
+            record_reconciliation(db,rid,"mark_unresolved",oid,body.model_dump())
+            return {"state":"unresolved"}
+
+    @app.post("/api/recoveries/{rid}/reconcile")
+    def reconcile(rid: str, body: ManualResolution, oid=Depends(owner)):
+        """Record a human attestation, never turn it into automated verification or dispatch."""
+        if not body.worker_stopped:
+            raise HTTPException(422,"confirm the original worker is stopped before closure")
+        with engine.begin() as db:
+            row=owned(db,rid,oid)
+            if row["state"]!="unresolved":
+                raise HTTPException(409,"only unresolved recoveries may be reconciled")
+            comparison=compare_checkpoint(row,body.observation)
+            if body.outcome=="confirmed_completed" and not (
+                comparison=="different" and body.observation.terminal and
+                body.effect_status in ("applied","not_applicable")):
+                raise HTTPException(422,"completion requires a different compatible terminal checkpoint and known effects")
+            if body.outcome=="confirmed_not_applied" and not (
+                comparison=="unchanged" and not body.observation.terminal and
+                body.effect_status in ("not_applied","not_applicable")):
+                raise HTTPException(422,"non-completion requires the original compatible nonterminal checkpoint and known effects")
+            transition(db,rid,"unresolved","reconciled")
+            record=body.model_dump() | {"checkpoint_comparison":comparison,"source":"operator_attestation"}
+            record_reconciliation(db,rid,"reconcile",oid,record)
+            return {"state":"reconciled","outcome":body.outcome,"checkpoint_comparison":comparison}

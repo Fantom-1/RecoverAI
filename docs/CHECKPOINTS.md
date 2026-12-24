@@ -71,7 +71,7 @@ installed in that local environment; the CI benchmark additionally measures nati
 |---|---|---|
 |Reproducible deployment|Fresh-machine Docker Compose start, migration and persistence across restart|Passed CI|
 |Plug-and-play onboarding|One command setup, secure owner/ingestion credential handling and five independent user trials|Partial; external trials pending|
-|Crash reconciliation|Explicit unresolved state on process loss, native state comparison and auditable operator resolution|Pending|
+|Crash reconciliation|Explicit unresolved state on process loss, native state comparison and auditable operator resolution|Implemented; CI gate|
 |Security|Project isolation, token lifecycle, rate limits, retention/deletion, malicious payload tests and dependency review|Partial|
 |OTLP compatibility|Real exporter/collector integration, documented protobuf/compression support or explicit JSON-only limit|Partial|
 |Second native framework|Adapter conformance, checkpoint identity, safe action policy and end-to-end proof|Pending|
@@ -101,3 +101,15 @@ on 3.12. Commit dc4704c. Local Docker engine was unavailable; container executio
 
 The final frontend design pass is explicitly sequenced after the remaining core engineering gates.
 See [interface design direction](DESIGN.md) for the accepted user experience and acceptance checks.
+
+
+## RA-14 interrupted recovery reconciliation
+
+- `dispatched` age is an advisory review hint, not detection of worker death. The owner can mark
+  uncertainty without cancelling a worker or reopening a claim.
+- Immutable operator closure records checkpoint consistency and effect status independently of
+  worker verification; state `reconciled` never allows a fresh claim.
+- Schema revision 5 migrates existing claims; race, wrong-scope, evidence-consistency, real process
+  crash, real native lost-report and browser reconciliation checks form the promotion gate.
+- Remaining limitations: no heartbeat-based worker liveness proof, distributed fencing, automatic
+  retry or trusted remote checkpoint introspection. See [reconciliation guide](RECOVERY.md).

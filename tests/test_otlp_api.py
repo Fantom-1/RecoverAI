@@ -32,7 +32,7 @@ class OtlpAPI(unittest.TestCase):
 
     def clean(self):
         with self.engine.begin() as db:
-            for table in (s.otel_spans,s.recovery_links,s.recovery_audit,s.recoveries,s.events,s.tokens,s.projects,s.owners):
+            for table in (s.recovery_reconciliation,s.otel_spans,s.recovery_links,s.recovery_audit,s.recoveries,s.events,s.tokens,s.projects,s.owners):
                 db.execute(delete(table))
 
     @staticmethod

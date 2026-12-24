@@ -17,6 +17,46 @@ const post=(path,body)=>api(path,{method:"POST",body:body===undefined?undefined:
 function displaySecret(target,title,secret){
  target.replaceChildren(el("p",title),el("pre",secret),button("Hide",()=>target.replaceChildren()));
 }
+function reconciliationControls(plan,target){
+ const path="/api/recoveries/"+enc(plan.id);
+ if(plan.state==="dispatched"){
+   target.append(el("p",plan.review_recommended?"Dispatch has been outstanding for at least five minutes. The worker may still be running; inspect before acting.":"Dispatch recorded. If the worker disappears, reconcile manually. Do not retry.","muted"));
+   target.append(button("Mark unresolved",async()=>{
+     if(!window.confirm("Record an uncertain dispatch? This does not stop the worker. It blocks further result reporting and never allows a retry."))return;
+     await post(path+"/mark-unresolved",{reason:"worker_unreachable",acknowledge_no_retry:true});await loadRun();
+   }));
+ }
+ if(plan.state==="unresolved"){
+   target.append(el("p","Inspect the checkpoint and external action outcome in the application. Close the case only after confirming the original worker has stopped. Manual closure is not automated verification and never permits retry.","muted"));
+   const form=el("form"), fields=el("div","","fields");
+   const field=(parent,label,input)=>{const wrapper=el("label",label);wrapper.append(input);parent.append(wrapper);return input;};
+   const choices=(items)=>{const s=el("select");for(const [value,label] of items)s.append(new Option(label,value));return s;};
+   const input=()=>{const i=el("input");i.maxLength=96;i.pattern="[A-Za-z0-9_.:\\-]{1,96}";i.autocomplete="off";return i;};
+   const outcome=field(fields,"Manual outcome",choices([["unknown","Unknown"],["confirmed_completed","Confirmed completed"],["confirmed_not_applied","Confirmed not applied"]]));
+   const effects=field(fields,"External effects",choices([["unknown","Unknown"],["not_applicable","Not applicable (read-only)"],["not_applied","Not applied"],["applied","Applied"]]));
+   const ref=field(fields,"Evidence reference (opaque ID)",input());ref.required=true;
+   const thread=field(fields,"Observed thread",input()),build=field(fields,"Observed build",input()),checkpoint=field(fields,"Observed checkpoint",input());
+   const terminal=field(fields,"Observed checkpoint terminal?",choices([["","Not observed"],["true","Yes"],["false","No"]]));
+   form.append(fields);
+   const agree=el("input");agree.type="checkbox";agree.required=true;
+   const agreement=el("label");agreement.append(agree,document.createTextNode(" I confirmed the original worker is stopped."));form.append(agreement);
+   const submit=el("button","Record manual resolution");form.append(submit);
+   form.onsubmit=e=>{e.preventDefault();guard(async()=>{
+     const observed=[thread.value,build.value,checkpoint.value,terminal.value];
+     if((outcome.value!=="unknown"||observed.some(Boolean))&&!observed.every(Boolean))throw new Error("Enter all observed checkpoint fields, or select Unknown and leave them blank.");
+     if(!window.confirm("Permanently close this case as an operator attestation? No retry will be enabled."))return;
+     await post(path+"/reconcile",{outcome:outcome.value,worker_stopped:agree.checked,effect_status:effects.value,evidence_ref:ref.value,
+       observation:observed.every(Boolean)?{thread:observed[0],build:observed[1],checkpoint:observed[2],terminal:observed[3]==="true"}:null});await loadRun();
+   });};
+   target.append(form);
+ }
+ if(plan.state==="reconciled")target.append(el("p","Manually closed — not automated verification. This recovery cannot be retried.","muted"));
+ for(const entry of plan.reconciliation||[]){
+   const record=entry.record;
+   target.append(el("p",entry.action==="mark_unresolved"?"Operator uncertainty: "+record.reason:
+     "Operator outcome: "+record.outcome+" | Checkpoint: "+record.checkpoint_comparison+" | Evidence: "+record.evidence_ref,"muted"));
+ }
+}
 async function projects(){
  const rows=await api("/api/projects");
  $("projects").replaceChildren(new Option("Select a project",""),...rows.map(r=>new Option(r.name,r.id)));
@@ -90,7 +130,8 @@ async function loadRun(){
    }else if(plan.state==="approved"){
      $("recovery").append(el("p","Approved. Waiting for the registered worker to validate and claim.","muted"),
        button("Reject before dispatch",async()=>{await post("/api/recoveries/"+enc(plan.id)+"/reject");await loadRun();}));
-   }else if(plan.state==="dispatched")$("recovery").append(el("p","Dispatch recorded. If the worker disappears, reconcile manually. Do not retry.","muted"));
+   }
+   reconciliationControls(plan,$("recovery"));
    if(plan.child_execution){
      const trace=plan.child_trace;
      $("recovery").append(el("p",trace?"Child trace: "+trace.status+(trace.complete?" · complete":" · incomplete"):"Child trace not received. Worker verification is shown separately.","muted"));

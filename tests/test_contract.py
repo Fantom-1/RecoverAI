@@ -1,15 +1,19 @@
 import json
 import unittest
 from pathlib import Path
-from jsonschema import Draft202012Validator, FormatChecker
+from jsonschema import Draft202012Validator
+from recoverai.contract import validator
 
 root = Path(__file__).resolve().parents[1] / "contracts"
 schema = json.loads((root / "event.schema.json").read_text(encoding="utf8"))
 sample = json.loads((root / "failed.json").read_text(encoding="utf8"))
-validator = Draft202012Validator(schema, format_checker=FormatChecker())
 
 
 class Contract(unittest.TestCase):
+    def test_packaged_schema_matches_contract(self):
+        packaged = root.parent / "recoverai/contracts/event.schema.json"
+        self.assertEqual(packaged.read_bytes(), (root / "event.schema.json").read_bytes())
+
     def test_schema(self):
         Draft202012Validator.check_schema(schema)
 

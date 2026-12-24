@@ -6,15 +6,13 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, Response, Depends, Query
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from jsonschema import Draft202012Validator, FormatChecker
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, insert, select
 
 from . import storage as s
 from .projection import project_trace
 
-schema = json.loads((Path(__file__).resolve().parents[1] / "contracts/event.schema.json").read_text(encoding="utf8"))
-validator = Draft202012Validator(schema, format_checker=FormatChecker())
+from .contract import schema, validator
 bearer = HTTPBearer(auto_error=False)
 max_body = 65536
 

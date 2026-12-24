@@ -123,3 +123,18 @@ The API deliberately allows only one recovery registration per project/thread, n
 reassigns a dispatched command, and stores only a scoped worker-token hash and claim hash.
 A worker lost after dispatch requires manual reconciliation. Full production worker orchestration,
 child trace linkage, multiple recovery revisions, and broader framework support remain open.
+
+## Install from source
+
+Python 3.12 and 3.13 are supported by the CI matrix. From a checkout:
+
+```sh
+python -m pip install ".[server,langgraph]"
+recoverai init
+recoverai owner
+recoverai serve
+```
+
+The core SDK itself has no runtime dependencies. Use `pip install .` for trace emission only;
+add `[postgres]` when running the API on PostgreSQL. The distribution is a development
+package built from this repository; a public PyPI release has not been made.

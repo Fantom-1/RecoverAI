@@ -198,3 +198,11 @@ RA-18 promoted to main at `ba18a09` via [PR #3](https://github.com/Fantom-1/Reco
 [strict audit and licence inventory](https://github.com/Fantom-1/RecoverAI/actions/runs/51754052886)
 passed. Issue #2 closed. The next priority is richer evidence-grounded diagnosis
 and recovery recommendations without expanding native replay authority.
+
+## RA-19 evidence-grounded diagnosis (candidate)
+
+Rule version 2 adds bounded event references, qualitative confidence, uncertainties,
+trace integrity and structured advisory actions. Native timeout eligibility has a
+separate strict gate; advisory output grants no execution permission. See
+[contract and evaluation](DIAGNOSIS.md) and [issue #4](https://github.com/Fantom-1/RecoverAI/issues/4).
+Promotion requires all existing CI checks and adversarial conflict/unknown-effect tests.

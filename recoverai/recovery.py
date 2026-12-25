@@ -10,7 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from . import storage as s
 from .policy import Evidence
 from .projection import project_trace
-from .diagnosis import diagnose
+from .native_gate import native_timeout_evidence
 from .runtime import RUNTIME_PATTERN
 
 
@@ -93,7 +93,7 @@ def trace_matches(db, row, evidence):
             and rows[0]["framework"] == "langgraph"
             and rows[0]["workflow_version"] == evidence.build
             and rows[0]["framework_version"] == evidence.runtime
-            and diagnose(rows)["failure_type"] == "TIMEOUT"
+            and native_timeout_evidence(rows)
             and failed == evidence.pending
             and bool(graph["checkpoints"])
             and graph["checkpoints"][-1]["thread_ref"] == evidence.thread

@@ -43,6 +43,8 @@ It is observation-only unless the separate native recovery protocol is explicitl
 See [onboarding and troubleshooting](docs/ONBOARDING.md) for safe token entry, first-run examples,
 export statistics, and framework-neutral Python observation.
 
+For an optional async OpenAI Agents SDK observation adapter, see the [Agents SDK integration guide](docs/AGENTS_SDK.md). Native replay remains LangGraph-only.
+
 ## Try the recovery proof
 
 Use Python 3.12 or 3.13 in a fresh virtual environment. No model key, hosted service or Docker installation is required.

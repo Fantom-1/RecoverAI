@@ -184,3 +184,9 @@ No new native framework recovery authority is granted.
 Acceptance: v1 schema conformance, parallel callback tests, redaction, duplicate/gap handling,
 async cancellation, real native recovery regression, API routing and full CI. The
 [adapter decision and conformance guide](ADAPTERS.md) documents the contract and next choices.
+
+RA-17 verified: [recovery](https://github.com/Fantom-1/RecoverAI/actions/runs/51650402265), [deployment](https://github.com/Fantom-1/RecoverAI/actions/runs/51650402297), and [audit](https://github.com/Fantom-1/RecoverAI/actions/runs/51650402289) passed.
+
+## RA-18 candidate: OpenAI Agents SDK
+
+Optional observation-only adapter under [issue #2](https://github.com/Fantom-1/RecoverAI/issues/2). See [ADR and support limits](AGENTS_SDK.md). Promotion requires real offline SDK workflows, API denial of unsupported recovery, and full CI/audit on the expanded dependency set.

@@ -53,6 +53,21 @@ class RecoverAI:
             raise RuntimeError("Install the LangGraph extra: pip install recoverai[langgraph]") from None
         return InstrumentedGraph(graph,self,resolved,capture_checkpoint,invoke)
 
+    async def run_agents(self, starting_agent, input, *, build=None, hooks=None, **kwargs):
+        """Observe one OpenAI Agents SDK Runner.run invocation (optional extra)."""
+        resolved=identifier(build if build is not None else (self.settings.build or "dev"),
+                            "workflow build")
+        try:
+            from .agents_adapter import run_agents, Runner
+        except ModuleNotFoundError as error:
+            if error.name == "agents":
+                raise RuntimeError("Install the Agents extra: pip install recoverai[agents]") from None
+            raise
+        if self._sink.closed:
+            self._skip()
+            return await Runner.run(starting_agent,input,hooks=hooks,**kwargs)
+        return await run_agents(self._sink,resolved,starting_agent,input,hooks=hooks,**kwargs)
+
     def adapter_session(self, *, framework="python", version="1", build=None):
         resolved=build if build is not None else (self.settings.build or "dev")
         return adapter_session(self._sink,framework=framework,version=version,build=resolved)

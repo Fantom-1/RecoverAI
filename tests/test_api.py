@@ -145,6 +145,35 @@ class TraceAPI(unittest.TestCase):
         self.assertEqual(self.client.post(f"/api/executions/demo/recovery-proposals?project_id={self.pid}",headers=self.owner,
             json={"thread":"t","build":"v1"}).status_code,410)
 
+    @unittest.skipUnless(__import__("importlib.util").util.find_spec("agents"), "Install Agents extra")
+    def test_real_agents_adapter_ingestion(self):
+        import asyncio
+        from unittest.mock import patch
+        from agents import Agent, RunConfig
+        from recoverai import RecoverAI
+        from recoverai.sdk import EventSink
+        from test_agents import ScriptedModel
+        rows=[]
+        with patch.object(EventSink,"_send",side_effect=rows.append):
+            with RecoverAI(project=self.pid,token="k"*43,build="r1") as client:
+                with self.assertRaises(TimeoutError):
+                    asyncio.run(client.run_agents(Agent(name="PRIVATE_AGENT",
+                        model=ScriptedModel([TimeoutError("PRIVATE_ERROR")])),
+                        "PRIVATE_INPUT",run_config=RunConfig(tracing_disabled=True)))
+        self.assertTrue(rows)
+        self.assertNotIn("PRIVATE",str(rows))
+        for row in rows:
+            self.assertEqual(self.post(row).status_code,201)
+        route=f"/api/executions/{rows[0]['execution_id']}"
+        data=self.client.get(route,headers=self.owner,params={"project_id":self.pid}).json()
+        self.assertEqual(data["graph"]["status"],"failed")
+        self.assertFalse(data["graph"]["recoverable"])
+        diagnosed=self.client.post(route+"/diagnose",headers=self.owner,params={"project_id":self.pid})
+        self.assertEqual(diagnosed.json()["failure_type"],"TIMEOUT")
+        response=self.client.post(route+"/recovery-proposals",headers=self.owner,
+            params={"project_id":self.pid},json={"thread":"t","build":"r1"})
+        self.assertEqual(response.status_code,409)
+
     def test_custom_adapter_cannot_register_native_recovery(self):
         from recoverai.adapters import adapter_session
         from recoverai.sdk import EventSink

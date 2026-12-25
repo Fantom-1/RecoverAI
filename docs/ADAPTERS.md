@@ -14,6 +14,7 @@ the only supported route to human-approved checkpoint recovery.
 | Integration | Observe | Native recovery |
 | --- | --- | --- |
 | LangGraph (pinned tested Python version family; synchronous invoke) | Yes | Restricted compatible SQLite workflow, explicit worker and read-only policy |
+| OpenAI Agents SDK 0.30.0 (candidate) | Async nonstreaming run hooks | No |
 | Generic Python context manager or callback session | Yes | No |
 | OTLP/HTTP JSON bridge | Yes, redacted span topology only | No |
 | Other agent frameworks | Adapter authors can use the session contract | Not supported without a dedicated native compatibility and safety proof |
@@ -113,3 +114,5 @@ not as evidence of replay safety. Document installation extras and supported ver
 than automatically installing all frameworks for every user.
 
 See [onboarding](ONBOARDING.md) and the [conformance tests](../tests/test_adapters.py).
+
+RA-18 candidate: see [Agents SDK integration](AGENTS_SDK.md) for installation and evidence limits.

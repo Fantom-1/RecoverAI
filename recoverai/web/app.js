@@ -136,9 +136,11 @@ async function loadRun(){
  if(!data.graph.nodes.length)$("nodes").append(el("li","No node attempts recorded","muted"));
  $("events").replaceChildren(...data.events.map(e=>el("pre",JSON.stringify(e,null,2))));
  $("diagnosis").replaceChildren(el("strong",diagnosis.failure_type),el("p",diagnosis.explanation),
- el("p",diagnosis.suggested_action,"muted"),el("small","Evidence: "+(diagnosis.evidence.join(", ")||"none"),"muted"));
+ el("small","Confidence: "+diagnosis.confidence+" | Evidence: "+(diagnosis.evidence.join(", ")||"none"),"muted"));
+ for(const uncertainty of diagnosis.uncertainties) $("diagnosis").append(el("p",uncertainty,"muted"));
+ for(const action of diagnosis.recommendations){const item=el("div");item.append(el("strong",action.action.replaceAll("_"," ")),el("p",action.rationale),...action.preconditions.map(x=>el("small",x,"muted")),...action.potential_side_effects.map(x=>el("p",x,"muted")));$("diagnosis").append(item);}
  const observationOnly=data.events[0]?.framework!=="langgraph";
- $("register").hidden=observationOnly||plans.length>0||!data.graph.complete||data.graph.status!=="failed"||!data.graph.checkpoints.length;
+ $("register").hidden=!diagnosis.native_review_candidate||observationOnly||plans.length>0||!data.graph.complete||data.graph.status!=="failed"||!data.graph.checkpoints.length;
  const cp=data.graph.checkpoints.at(-1);
  if(cp){$("thread").value=cp.thread_ref;$("build").value=data.events[0].workflow_version;}
  $("recovery").replaceChildren();

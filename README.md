@@ -130,7 +130,7 @@ and bounded; lost events are visible as gaps or incomplete runs. Check sink.drop
 The adapter records names of graph nodes and typed failure categories, never state or exception
 messages. Use non-sensitive static names. Dependency inference, async/streaming integration,
 persistent diagnosis remain pending. Native checkpoint references are available by opt-in.
-The diagnosis endpoint returns rule matches and evidence IDs, with no execution permission.
+The [diagnosis endpoint](docs/DIAGNOSIS.md) returns versioned rule matches, evidence IDs, uncertainties and advisory actions, with no execution permission.
 
 ## End-to-end local recovery demo
 

@@ -107,6 +107,30 @@ class RecoveryAPI(unittest.TestCase):
         self.assertEqual([e["state"] for e in view["audit"]],
                          ["registered","review","approved","dispatched","verified"])
 
+    def test_advisory_cannot_authorize_or_override_native_gate(self):
+        endpoint=f"/api/executions/{self.eid}/diagnose"
+        response=self.http.post(endpoint,params={"project_id":self.pid},headers=self.owner)
+        self.assertEqual(response.status_code,200)
+        result=response.json()
+        self.assertTrue(result["native_review_candidate"])
+        self.assertFalse(result["recovery_allowed"])
+        self.assertEqual(self.request("approve").status_code,409)
+        ev=replace(self.ev,effects=("unknown",))
+        self.assertEqual(propose(self.client,lambda:ev,nullcontext)["state"],"reconcile")
+        self.assertEqual(self.request("approve").status_code,409)
+
+    def test_conflicting_failure_blocks_native_proposal(self):
+        with self.engine.begin() as db:
+            for row in db.execute(select(s.events)).mappings():
+                if row["project"]==self.pid and row["payload"]["kind"]=="run.failed":
+                    payload=dict(row["payload"],error_code="TOOL_ERROR",error_class="TOOL_ERROR")
+                    db.execute(update(s.events).where(s.events.c.project==self.pid,
+                               s.events.c.execution==self.eid,
+                               s.events.c.sequence==payload["sequence"]).values(payload=payload))
+        self.assertEqual(propose(self.client,lambda:self.ev,nullcontext)["state"],"blocked")
+        self.assertEqual(self.request("approve").status_code,409)
+
+
     def test_unsafe(self):
         ev=replace(self.ev,effects=("write",))
         self.assertEqual(propose(self.client,lambda:ev,nullcontext)["state"],"reconcile")

@@ -112,11 +112,39 @@ function showRuns(result){
 async function choose(id){
  $("workerOutput").replaceChildren();execution=id;await loadRun();
 }
+function aiControls(target,providers,base,suffix,seq){
+ const labels={google:"Google Gemini",openai:"OpenAI",anthropic:"Anthropic Claude"};
+ const panel=el("div","","aiPanel");
+ panel.append(el("h3","AI-assisted diagnosis"));
+ if(!providers.length){
+   panel.append(el("p","Optional: configure a provider API key on your RecoverAI server.","muted"));
+   target.append(panel);return;
+ }
+ const field=el("label","Provider"), select=el("select");
+ select.id="aiProvider";field.htmlFor=select.id;
+ select.append(...providers.map(p=>new Option(labels[p.provider]+" — "+p.model,p.provider)));
+ panel.append(field,select);
+ const output=el("div");output.setAttribute("aria-live","polite");
+ const run=button("Run AI diagnosis",async()=>{
+   if(!window.confirm("Send only redacted failure categories and evidence aliases to "+labels[select.value]+"? API charges may apply. Raw trace data and keys are not sent to the provider."))return;
+   run.disabled=true;select.disabled=true;
+   output.replaceChildren(el("p","Analyzing recorded evidence…","muted"));
+   try{
+     const result=await post(base+"/diagnose/assist"+suffix,{provider:select.value,consent:true});
+     if(seq!==epoch)return;
+     const ai=result.assisted;
+     output.replaceChildren(el("p",ai.status==="assisted"?"AI-selected investigation priorities (not confirmed causes)":"Local diagnosis remains available: "+ai.reason.replaceAll("_"," "),"muted"));
+     for(const item of ai.priorities)output.append(el("strong",item.hypothesis),el("p",item.investigation),el("small","Evidence: "+item.evidence.join(", "),"muted"));
+     if(ai.usage)output.append(el("small","Reported tokens: "+(ai.usage.input_tokens??"unknown")+" input / "+(ai.usage.output_tokens??"unknown")+" output","muted"));
+   }catch(error){if(seq===epoch)output.replaceChildren(el("p","AI diagnosis unavailable. Local diagnosis is unchanged.","muted"));throw error;}finally{run.disabled=false;select.disabled=false;}
+ });
+ panel.append(run,output);target.append(panel);
+}
 async function loadRun(){
  if(!execution)return;
  const seq=++epoch, id=execution, suffix=scope();
  const base="/api/executions/"+enc(id);
- const [data,diagnosis,plans]=await Promise.all([api(base+suffix),post(base+"/diagnose"+suffix),api(base+"/recoveries"+suffix)]);
+ const [data,diagnosis,plans,ai]=await Promise.all([api(base+suffix),post(base+"/diagnose"+suffix),api(base+"/recoveries"+suffix),api("/api/diagnosis/providers").catch(()=>({providers:[]}))]);
  if(seq!==epoch)return;
  $("empty").hidden=true;$("detail").hidden=false;
  $("runTitle").textContent=id;$("runStatus").replaceWith(Object.assign(status(data.graph.status),{id:"runStatus"}));
@@ -139,6 +167,7 @@ async function loadRun(){
  el("small","Confidence: "+diagnosis.confidence+" | Evidence: "+(diagnosis.evidence.join(", ")||"none"),"muted"));
  for(const uncertainty of diagnosis.uncertainties) $("diagnosis").append(el("p",uncertainty,"muted"));
  for(const action of diagnosis.recommendations){const item=el("div");item.append(el("strong",action.action.replaceAll("_"," ")),el("p",action.rationale),...action.preconditions.map(x=>el("small",x,"muted")),...action.potential_side_effects.map(x=>el("p",x,"muted")));$("diagnosis").append(item);}
+ aiControls($("diagnosis"),ai.providers,base,suffix,seq);
  const observationOnly=data.events[0]?.framework!=="langgraph";
  $("register").hidden=!diagnosis.native_review_candidate||observationOnly||plans.length>0||!data.graph.complete||data.graph.status!=="failed"||!data.graph.checkpoints.length;
  const cp=data.graph.checkpoints.at(-1);

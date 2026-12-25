@@ -213,10 +213,26 @@ RA-19 promoted at `1bbfb15` via [PR #5](https://github.com/Fantom-1/RecoverAI/pu
 [dependency audit](https://github.com/Fantom-1/RecoverAI/actions/runs/51755801592)
 all passed, including PostgreSQL, browser, both Compose backends and both Python versions.
 
-## RA-20 evaluation corpus (candidate)
+## RA-20 evaluation corpus (verified)
 
 [Issue #6](https://github.com/Fantom-1/RecoverAI/issues/6): executable classification,
 grounding, routing and real API/worker protocol regression corpus. Local baseline:
 32/32 diagnosis and 12/12 recovery protocol expectations, zero duplicate callbacks
 and unsafe dispatches. See [evaluation details](EVALUATION.md). Full CI required before
 promotion; these synthetic cases do not establish real-world accuracy or reliability.
+
+RA-20 promoted at `677b66f` via [PR #7](https://github.com/Fantom-1/RecoverAI/pull/7).
+[Recovery](https://github.com/Fantom-1/RecoverAI/actions/runs/51758368346),
+[deployment](https://github.com/Fantom-1/RecoverAI/actions/runs/51758368342), and
+[audit](https://github.com/Fantom-1/RecoverAI/actions/runs/51758368343) passed.
+
+## RA-21 multi-provider assisted diagnosis (candidate)
+
+[Issue #8](https://github.com/Fantom-1/RecoverAI/issues/8). Native REST adapters for
+Google Gemini, OpenAI and Anthropic, explicit owner consent, strict schema/evidence
+validation, process-level quotas, deterministic fallback, no added dependencies and
+dashboard provider selection. See [AI diagnosis setup and safety](AI_DIAGNOSIS.md).
+Local tests use synthetic responses only. CI and live operator-authorized checks
+are distinct checkpoints; never claim real-provider quality from fixtures.
+
+Initial RA-21 candidate  36a0a4: [recovery CI](https://github.com/Fantom-1/RecoverAI/actions/runs/51759804998) passed Python suites and PostgreSQL but failed the browser provider-selector label lookup. Deployment and dependency audit passed. Fix-forward explicitly associates the label and select; promotion requires fresh browser evidence.

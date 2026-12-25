@@ -234,3 +234,5 @@ validation, process-level quotas, deterministic fallback, no added dependencies 
 dashboard provider selection. See [AI diagnosis setup and safety](AI_DIAGNOSIS.md).
 Local tests use synthetic responses only. CI and live operator-authorized checks
 are distinct checkpoints; never claim real-provider quality from fixtures.
+
+Initial RA-21 candidate  36a0a4: [recovery CI](https://github.com/Fantom-1/RecoverAI/actions/runs/51759804998) passed Python suites and PostgreSQL but failed the browser provider-selector label lookup. Deployment and dependency audit passed. Fix-forward explicitly associates the label and select; promotion requires fresh browser evidence.

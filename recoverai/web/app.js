@@ -121,8 +121,9 @@ function aiControls(target,providers,base,suffix,seq){
    target.append(panel);return;
  }
  const field=el("label","Provider"), select=el("select");
+ select.id="aiProvider";field.htmlFor=select.id;
  select.append(...providers.map(p=>new Option(labels[p.provider]+" — "+p.model,p.provider)));
- field.append(select);panel.append(field);
+ panel.append(field,select);
  const output=el("div");output.setAttribute("aria-live","polite");
  const run=button("Run AI diagnosis",async()=>{
    if(!window.confirm("Send only redacted failure categories and evidence aliases to "+labels[select.value]+"? API charges may apply. Raw trace data and keys are not sent to the provider."))return;

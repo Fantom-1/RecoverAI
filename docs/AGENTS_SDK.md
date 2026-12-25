@@ -1,4 +1,4 @@
-# OpenAI Agents SDK adapter (RA-18 candidate)
+# OpenAI Agents SDK adapter (RA-18)
 
 ## ADR
 
@@ -66,11 +66,14 @@ scripted models and local tools.
 
 The test suite exercises a genuine Agents SDK Runner with a deterministic local
 Model subclass, real function tools, and no hosted inference or trace upload.
-The candidate must pass the complete recovery suite, PostgreSQL, both Compose
-variants, browser checks, and strict dependency audit before merging.
+Promotion requires the complete recovery suite, PostgreSQL, both Compose variants,
+browser checks, and strict dependency audit.
 
 The initial candidate's strict audit passed with no known vulnerabilities reported:
 [CI audit](https://github.com/Fantom-1/RecoverAI/actions/runs/51753778411).
 The additional eleven resolved dependencies (including OpenAI Python, MCP, cryptography,
-and related packages) are now constrained to that audited resolution. A fresh audit
-and runtime matrix on the corrected constraints are mandatory before approval.
+and related packages) are now constrained to that audited resolution. The corrected constraints at `ba18a09` passed the [strict audit and licence inventory](https://github.com/Fantom-1/RecoverAI/actions/runs/51754052886),
+[94 tests and 45 PostgreSQL API checks per Python version](https://github.com/Fantom-1/RecoverAI/actions/runs/51754052831)
+including the browser check, and [both Compose variants](https://github.com/Fantom-1/RecoverAI/actions/runs/51754052798).
+[PR #3](https://github.com/Fantom-1/RecoverAI/pull/3) was merged; issue #2 is closed.
+This is an observation-only release checkpoint, not a production security or legal certification.

@@ -187,6 +187,14 @@ async cancellation, real native recovery regression, API routing and full CI. Th
 
 RA-17 verified: [recovery](https://github.com/Fantom-1/RecoverAI/actions/runs/51650402265), [deployment](https://github.com/Fantom-1/RecoverAI/actions/runs/51650402297), and [audit](https://github.com/Fantom-1/RecoverAI/actions/runs/51650402289) passed.
 
-## RA-18 candidate: OpenAI Agents SDK
+## RA-18 verified: OpenAI Agents SDK
 
 Optional observation-only adapter under [issue #2](https://github.com/Fantom-1/RecoverAI/issues/2). See [ADR and support limits](AGENTS_SDK.md). Promotion requires real offline SDK workflows, API denial of unsupported recovery, and full CI/audit on the expanded dependency set.
+
+RA-18 promoted to main at `ba18a09` via [PR #3](https://github.com/Fantom-1/RecoverAI/pull/3).
+[Recovery matrix](https://github.com/Fantom-1/RecoverAI/actions/runs/51754052831):
+94 tests and 45 PostgreSQL API checks per Python version, browser passed.
+[Deployment](https://github.com/Fantom-1/RecoverAI/actions/runs/51754052798) and
+[strict audit and licence inventory](https://github.com/Fantom-1/RecoverAI/actions/runs/51754052886)
+passed. Issue #2 closed. The next priority is richer evidence-grounded diagnosis
+and recovery recommendations without expanding native replay authority.

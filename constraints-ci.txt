@@ -60,3 +60,16 @@ webcolors==25.10.0
 websockets==17.4
 xxhash==4.1.0
 zstandard==0.26.0
+
+# RA-18 optional Agents SDK resolved dependencies
+cffi==2.1.1
+cryptography==51.0.1
+griffelib==2.5.0
+jiter==0.21.0
+mcp-types==2.4.1
+mcp==2.4.1
+openai==3.76.1
+pycparser==3.12
+pyjwt==2.15.1
+python-multipart==0.0.37
+sse-starlette==4.0.1

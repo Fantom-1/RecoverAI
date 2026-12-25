@@ -9,7 +9,8 @@ The upstream [tagged project metadata](https://github.com/openai/openai-agents-p
 and [hook signatures](https://github.com/openai/openai-agents-python/blob/v0.30.0/src/agents/lifecycle.py)
 establish the direct dependency and public interface. The full transitive runtime
 set is resolved and strictly audited in CI; do not claim a licence or security
-review of uninspected transitive packages.
+review of uninspected transitive packages. CI prints the installed licence metadata
+for review; this is inventory information rather than a legal compatibility opinion.
 
 ## Install and connect
 
@@ -67,3 +68,9 @@ The test suite exercises a genuine Agents SDK Runner with a deterministic local
 Model subclass, real function tools, and no hosted inference or trace upload.
 The candidate must pass the complete recovery suite, PostgreSQL, both Compose
 variants, browser checks, and strict dependency audit before merging.
+
+The initial candidate's strict audit passed with no known vulnerabilities reported:
+[CI audit](https://github.com/Fantom-1/RecoverAI/actions/runs/51753778411).
+The additional eleven resolved dependencies (including OpenAI Python, MCP, cryptography,
+and related packages) are now constrained to that audited resolution. A fresh audit
+and runtime matrix on the corrected constraints are mandatory before approval.

@@ -19,3 +19,14 @@ jobs:
         run: |
           python -m pip install pip-audit==2.10.1
           python -m pip_audit --strict --path /tmp/recoverai-audit-deps --progress-spinner off
+      - name: Record installed dependency licence metadata
+        run: |
+          python - <<'PYLIC'
+          from importlib.metadata import distributions
+          for dist in sorted(distributions(path=["/tmp/recoverai-audit-deps"]),
+                             key=lambda d: d.metadata["Name"].lower()):
+              meta = dist.metadata
+              classifiers = [c for c in meta.get_all("Classifier", []) if c.startswith("License ::")]
+              license_info = meta.get("License-Expression") or "; ".join(classifiers) or meta.get("License") or "UNKNOWN"
+              print(f"{meta['Name']}=={dist.version}: {' '.join(license_info.split())[:240]}")
+          PYLIC

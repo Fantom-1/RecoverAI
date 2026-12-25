@@ -1,3 +1,4 @@
+import importlib.util
 import os
 import time
 import tempfile
@@ -145,7 +146,7 @@ class TraceAPI(unittest.TestCase):
         self.assertEqual(self.client.post(f"/api/executions/demo/recovery-proposals?project_id={self.pid}",headers=self.owner,
             json={"thread":"t","build":"v1"}).status_code,410)
 
-    @unittest.skipUnless(__import__("importlib.util").util.find_spec("agents"), "Install Agents extra")
+    @unittest.skipUnless(importlib.util.find_spec("agents"), "Install Agents extra")
     def test_real_agents_adapter_ingestion(self):
         import asyncio
         from unittest.mock import patch

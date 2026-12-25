@@ -131,6 +131,7 @@ The adapter records names of graph nodes and typed failure categories, never sta
 messages. Use non-sensitive static names. Dependency inference, async/streaming integration,
 persistent diagnosis remain pending. Native checkpoint references are available by opt-in.
 The [diagnosis endpoint](docs/DIAGNOSIS.md) returns versioned rule matches, evidence IDs, uncertainties and advisory actions, with no execution permission.
+Optional [AI-assisted diagnosis](docs/AI_DIAGNOSIS.md) supports Google Gemini, OpenAI and Anthropic with opt-in server keys and grounded investigation suggestions. Local diagnosis requires no provider.
 
 ## End-to-end local recovery demo
 

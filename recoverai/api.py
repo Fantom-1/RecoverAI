@@ -9,7 +9,8 @@ from fastapi import FastAPI, HTTPException, Request, Response, Depends, Query
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict, StrictBool
+from typing import Literal
 from sqlalchemy import delete, insert, select, union, update
 
 from . import storage as s
@@ -27,8 +28,16 @@ class Project(BaseModel):
     framework: str = Field(pattern=r"^[A-Za-z0-9_.:-]{1,96}$")
 
 
-def create_app(engine, *, rate_limit=None, rate_window=60):
+class AssistRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    provider: Literal["openai","google","anthropic"]
+    consent: StrictBool
+
+
+def create_app(engine, *, rate_limit=None, rate_window=60, ai_assistant=None):
     app = FastAPI(title="RecoverAI trace API", version="0.1.0")
+    from .ai_diagnosis import AssistedDiagnosis
+    assistant=AssistedDiagnosis() if ai_assistant is None else ai_assistant
     app.add_middleware(APIGuard,limiter=RateLimit(rate_limit,rate_window))
 
     @app.exception_handler(RequestValidationError)
@@ -234,6 +243,18 @@ def create_app(engine, *, rate_limit=None, rate_window=60):
     def diagnosis(eid: str, project_id: str, oid=Depends(owner)):
         from .diagnosis import diagnose
         return diagnose(trace(project_id, eid, oid))
+
+    @app.get("/api/diagnosis/providers")
+    def diagnosis_providers(oid=Depends(owner)):
+        return {"providers":assistant.availability()}
+
+    @app.post("/api/executions/{eid}/diagnose/assist")
+    def assisted_diagnosis(eid: str, project_id: str, body: AssistRequest, oid=Depends(owner)):
+        from .diagnosis import diagnose
+        if body.consent is not True:
+            raise HTTPException(400,"explicit consent required for external diagnosis")
+        baseline=diagnose(trace(project_id,eid,oid))
+        return {"diagnosis":baseline,"assisted":assistant.assist(baseline,body.provider)}
 
     from .recovery import install_routes
     install_routes(app,engine,credential,owner,project)

@@ -11,6 +11,9 @@ import uvicorn
 from playwright.sync_api import sync_playwright, expect
 
 from recoverai.api import create_app
+from recoverai.ai_diagnosis import AssistedDiagnosis
+from recoverai.ai_providers import Provider
+from test_ai_diagnosis import response,KEY
 from recoverai.storage import create_owner,make_engine,migrate
 
 
@@ -19,7 +22,13 @@ def smoke():
         engine=make_engine("sqlite:///"+str(Path(folder)/"ui.db"))
         migrate(engine)
         _,owner=create_owner(engine)
-        app=create_app(engine)
+        provider_calls=[]
+        def fake_provider(url,*args):
+            name="google" if "googleapis.com" in url else "anthropic" if "anthropic.com" in url else "openai"
+            provider_calls.append(name)
+            return response(name)
+        assistant=AssistedDiagnosis({name:Provider(name,"offline-test",KEY) for name in ("google","openai","anthropic")},fake_provider,max_calls=10)
+        app=create_app(engine,ai_assistant=assistant)
         sock=socket.socket()
         sock.bind(("127.0.0.1",0))
         sock.listen()
@@ -87,6 +96,15 @@ def smoke():
                     page.get_by_role("button",name="failed-run",exact=True).click()
                     expect(page.locator("#runStatus")).to_have_text("failed")
                     expect(page.locator("#diagnosis")).to_contain_text("TIMEOUT")
+                    expect(page.locator(".aiPanel select option")).to_have_count(3)
+                    assert provider_calls==[]
+                    for name in ("google","openai","anthropic"):
+                        page.get_by_label("Provider",exact=True).select_option(name)
+                        page.once("dialog",lambda event:event.accept())
+                        page.get_by_role("button",name="Run AI diagnosis",exact=True).click()
+                        expect(page.locator(".aiPanel")).to_contain_text("AI-selected investigation priorities")
+                        expect(page.locator(".aiPanel")).to_contain_text("Evidence: e2")
+                    assert provider_calls==["google","openai","anthropic"]
                     page.once("dialog",lambda event:event.accept())
                     page.get_by_role("button",name="Approve recovery",exact=True).click()
                     expect(page.locator("#recovery")).to_contain_text("Waiting for the registered worker")

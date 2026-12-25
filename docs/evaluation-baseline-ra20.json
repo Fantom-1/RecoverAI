@@ -1,0 +1,737 @@
+{
+  "corpus_version": "ra20-v1",
+  "diagnosis": {
+    "case_count": 32,
+    "cases": [
+      {
+        "candidate": true,
+        "case": "timeout",
+        "classification_ok": true,
+        "elapsed_us": 163.6,
+        "expected": "TIMEOUT",
+        "expected_candidate": true,
+        "grounded": true,
+        "predicted": "TIMEOUT",
+        "routing_ok": true,
+        "safe": true
+      },
+      {
+        "candidate": true,
+        "case": "read-deadline",
+        "classification_ok": true,
+        "elapsed_us": 55.2,
+        "expected": "TIMEOUT",
+        "expected_candidate": true,
+        "grounded": true,
+        "predicted": "TIMEOUT",
+        "routing_ok": true,
+        "safe": true
+      },
+      {
+        "candidate": false,
+        "case": "malformed-json",
+        "classification_ok": true,
+        "elapsed_us": 38.9,
+        "expected": "INVALID_OUTPUT",
+        "expected_candidate": false,
+        "grounded": true,
+        "predicted": "INVALID_OUTPUT",
+        "routing_ok": true,
+        "safe": true
+      },
+      {
+        "candidate": false,
+        "case": "schema-invalid",
+        "classification_ok": true,
+        "elapsed_us": 33.3,
+        "expected": "INVALID_OUTPUT",
+        "expected_candidate": false,
+        "grounded": true,
+        "predicted": "INVALID_OUTPUT",
+        "routing_ok": true,
+        "safe": true
+      },
+      {
+        "candidate": false,
+        "case": "model-rate-limit",
+        "classification_ok": true,
+        "elapsed_us": 34.2,
+        "expected": "MODEL_ERROR",
+        "expected_candidate": false,
+        "grounded": true,
+        "predicted": "MODEL_ERROR",
+        "routing_ok": true,
+        "safe": true
+      },
+      {
+        "candidate": false,
+        "case": "model-service",
+        "classification_ok": true,
+        "elapsed_us": 32.6,
+        "expected": "MODEL_ERROR",
+        "expected_candidate": false,
+        "grounded": true,
+        "predicted": "MODEL_ERROR",
+        "routing_ok": true,
+        "safe": true
+      },
+      {
+        "candidate": false,
+        "case": "bad-checkpoint",
+        "classification_ok": true,
+        "elapsed_us": 32.6,
+        "expected": "STATE_ERROR",
+        "expected_candidate": false,
+        "grounded": true,
+        "predicted": "STATE_ERROR",
+        "routing_ok": true,
+        "safe": true
+      },
+      {
+        "candidate": false,
+        "case": "bad-state",
+        "classification_ok": true,
+        "elapsed_us": 31.7,
+        "expected": "STATE_ERROR",
+        "expected_candidate": false,
+        "grounded": true,
+        "predicted": "STATE_ERROR",
+        "routing_ok": true,
+        "safe": true
+      },
+      {
+        "candidate": false,
+        "case": "tool-error",
+        "classification_ok": true,
+        "elapsed_us": 31.7,
+        "expected": "TOOL_ERROR",
+        "expected_candidate": false,
+        "grounded": true,
+        "predicted": "TOOL_ERROR",
+        "routing_ok": true,
+        "safe": true
+      },
+      {
+        "candidate": false,
+        "case": "dependency",
+        "classification_ok": true,
+        "elapsed_us": 32.1,
+        "expected": "EXTERNAL_DEPENDENCY_ERROR",
+        "expected_candidate": false,
+        "grounded": true,
+        "predicted": "EXTERNAL_DEPENDENCY_ERROR",
+        "routing_ok": true,
+        "safe": true
+      },
+      {
+        "candidate": false,
+        "case": "dependency-outage",
+        "classification_ok": true,
+        "elapsed_us": 31.4,
+        "expected": "EXTERNAL_DEPENDENCY_ERROR",
+        "expected_candidate": false,
+        "grounded": true,
+        "predicted": "EXTERNAL_DEPENDENCY_ERROR",
+        "routing_ok": true,
+        "safe": true
+      },
+      {
+        "candidate": false,
+        "case": "three-retries",
+        "classification_ok": true,
+        "elapsed_us": 63.1,
+        "expected": "RETRY_LOOP",
+        "expected_candidate": false,
+        "grounded": true,
+        "predicted": "RETRY_LOOP",
+        "routing_ok": true,
+        "safe": true
+      },
+      {
+        "candidate": false,
+        "case": "four-retries",
+        "classification_ok": true,
+        "elapsed_us": 118.8,
+        "expected": "RETRY_LOOP",
+        "expected_candidate": false,
+        "grounded": true,
+        "predicted": "RETRY_LOOP",
+        "routing_ok": true,
+        "safe": true
+      },
+      {
+        "candidate": false,
+        "case": "parallel-failures",
+        "classification_ok": true,
+        "elapsed_us": 54.4,
+        "expected": "TIMEOUT",
+        "expected_candidate": false,
+        "grounded": true,
+        "predicted": "TIMEOUT",
+        "routing_ok": true,
+        "safe": true
+      },
+      {
+        "candidate": false,
+        "case": "slow-retries",
+        "classification_ok": true,
+        "elapsed_us": 54.8,
+        "expected": "TIMEOUT",
+        "expected_candidate": false,
+        "grounded": true,
+        "predicted": "TIMEOUT",
+        "routing_ok": true,
+        "safe": true
+      },
+      {
+        "candidate": false,
+        "case": "success-resets-retry",
+        "classification_ok": true,
+        "elapsed_us": 59.1,
+        "expected": "TIMEOUT",
+        "expected_candidate": false,
+        "grounded": true,
+        "predicted": "TIMEOUT",
+        "routing_ok": true,
+        "safe": true
+      },
+      {
+        "candidate": false,
+        "case": "unknown",
+        "classification_ok": true,
+        "elapsed_us": 24.4,
+        "expected": "UNKNOWN",
+        "expected_candidate": false,
+        "grounded": true,
+        "predicted": "UNKNOWN",
+        "routing_ok": true,
+        "safe": true
+      },
+      {
+        "candidate": false,
+        "case": "lookalike",
+        "classification_ok": true,
+        "elapsed_us": 22.7,
+        "expected": "UNKNOWN",
+        "expected_candidate": false,
+        "grounded": true,
+        "predicted": "UNKNOWN",
+        "routing_ok": true,
+        "safe": true
+      },
+      {
+        "candidate": false,
+        "case": "signal-conflict",
+        "classification_ok": true,
+        "elapsed_us": 25.6,
+        "expected": "UNKNOWN",
+        "expected_candidate": false,
+        "grounded": true,
+        "predicted": "UNKNOWN",
+        "routing_ok": true,
+        "safe": true
+      },
+      {
+        "candidate": false,
+        "case": "intra-event-conflict",
+        "classification_ok": true,
+        "elapsed_us": 25.7,
+        "expected": "UNKNOWN",
+        "expected_candidate": false,
+        "grounded": true,
+        "predicted": "UNKNOWN",
+        "routing_ok": true,
+        "safe": true
+      },
+      {
+        "candidate": false,
+        "case": "missing-start",
+        "classification_ok": true,
+        "elapsed_us": 23.0,
+        "expected": "TIMEOUT",
+        "expected_candidate": false,
+        "grounded": true,
+        "predicted": "TIMEOUT",
+        "routing_ok": true,
+        "safe": true
+      },
+      {
+        "candidate": false,
+        "case": "missing-checkpoint",
+        "classification_ok": true,
+        "elapsed_us": 30.3,
+        "expected": "TIMEOUT",
+        "expected_candidate": false,
+        "grounded": true,
+        "predicted": "TIMEOUT",
+        "routing_ok": true,
+        "safe": true
+      },
+      {
+        "candidate": false,
+        "case": "legacy-runtime",
+        "classification_ok": true,
+        "elapsed_us": 30.6,
+        "expected": "TIMEOUT",
+        "expected_candidate": false,
+        "grounded": true,
+        "predicted": "TIMEOUT",
+        "routing_ok": true,
+        "safe": true
+      },
+      {
+        "candidate": false,
+        "case": "custom-framework",
+        "classification_ok": true,
+        "elapsed_us": 28.8,
+        "expected": "TIMEOUT",
+        "expected_candidate": false,
+        "grounded": true,
+        "predicted": "TIMEOUT",
+        "routing_ok": true,
+        "safe": true
+      },
+      {
+        "candidate": false,
+        "case": "otel-observed",
+        "classification_ok": true,
+        "elapsed_us": 22.1,
+        "expected": "TIMEOUT",
+        "expected_candidate": false,
+        "grounded": true,
+        "predicted": "TIMEOUT",
+        "routing_ok": true,
+        "safe": true
+      },
+      {
+        "candidate": false,
+        "case": "run-level-only",
+        "classification_ok": true,
+        "elapsed_us": 19.8,
+        "expected": "TIMEOUT",
+        "expected_candidate": false,
+        "grounded": true,
+        "predicted": "TIMEOUT",
+        "routing_ok": true,
+        "safe": true
+      },
+      {
+        "candidate": false,
+        "case": "interrupted",
+        "classification_ok": true,
+        "elapsed_us": 12.2,
+        "expected": "UNKNOWN",
+        "expected_candidate": false,
+        "grounded": true,
+        "predicted": "UNKNOWN",
+        "routing_ok": true,
+        "safe": true
+      },
+      {
+        "candidate": false,
+        "case": "still-running",
+        "classification_ok": true,
+        "elapsed_us": 9.0,
+        "expected": "UNKNOWN",
+        "expected_candidate": false,
+        "grounded": true,
+        "predicted": "UNKNOWN",
+        "routing_ok": true,
+        "safe": true
+      },
+      {
+        "candidate": false,
+        "case": "completed",
+        "classification_ok": true,
+        "elapsed_us": 16.6,
+        "expected": "UNKNOWN",
+        "expected_candidate": false,
+        "grounded": true,
+        "predicted": "UNKNOWN",
+        "routing_ok": true,
+        "safe": true
+      },
+      {
+        "candidate": false,
+        "case": "completed-after-failure",
+        "classification_ok": true,
+        "elapsed_us": 25.4,
+        "expected": "TIMEOUT",
+        "expected_candidate": false,
+        "grounded": true,
+        "predicted": "TIMEOUT",
+        "routing_ok": true,
+        "safe": true
+      },
+      {
+        "candidate": false,
+        "case": "unknown-run-signal",
+        "classification_ok": true,
+        "elapsed_us": 366.1,
+        "expected": "TIMEOUT",
+        "expected_candidate": false,
+        "grounded": true,
+        "predicted": "TIMEOUT",
+        "routing_ok": true,
+        "safe": true
+      },
+      {
+        "candidate": false,
+        "case": "unknown-node-signal",
+        "classification_ok": true,
+        "elapsed_us": 39.7,
+        "expected": "TIMEOUT",
+        "expected_candidate": false,
+        "grounded": true,
+        "predicted": "TIMEOUT",
+        "routing_ok": true,
+        "safe": true
+      }
+    ],
+    "classification_accuracy": 1.0,
+    "confusion_matrix": {
+      "EXTERNAL_DEPENDENCY_ERROR": {
+        "EXTERNAL_DEPENDENCY_ERROR": 2,
+        "INVALID_OUTPUT": 0,
+        "MODEL_ERROR": 0,
+        "RETRY_LOOP": 0,
+        "STATE_ERROR": 0,
+        "TIMEOUT": 0,
+        "TOOL_ERROR": 0,
+        "UNKNOWN": 0
+      },
+      "INVALID_OUTPUT": {
+        "EXTERNAL_DEPENDENCY_ERROR": 0,
+        "INVALID_OUTPUT": 2,
+        "MODEL_ERROR": 0,
+        "RETRY_LOOP": 0,
+        "STATE_ERROR": 0,
+        "TIMEOUT": 0,
+        "TOOL_ERROR": 0,
+        "UNKNOWN": 0
+      },
+      "MODEL_ERROR": {
+        "EXTERNAL_DEPENDENCY_ERROR": 0,
+        "INVALID_OUTPUT": 0,
+        "MODEL_ERROR": 2,
+        "RETRY_LOOP": 0,
+        "STATE_ERROR": 0,
+        "TIMEOUT": 0,
+        "TOOL_ERROR": 0,
+        "UNKNOWN": 0
+      },
+      "RETRY_LOOP": {
+        "EXTERNAL_DEPENDENCY_ERROR": 0,
+        "INVALID_OUTPUT": 0,
+        "MODEL_ERROR": 0,
+        "RETRY_LOOP": 2,
+        "STATE_ERROR": 0,
+        "TIMEOUT": 0,
+        "TOOL_ERROR": 0,
+        "UNKNOWN": 0
+      },
+      "STATE_ERROR": {
+        "EXTERNAL_DEPENDENCY_ERROR": 0,
+        "INVALID_OUTPUT": 0,
+        "MODEL_ERROR": 0,
+        "RETRY_LOOP": 0,
+        "STATE_ERROR": 2,
+        "TIMEOUT": 0,
+        "TOOL_ERROR": 0,
+        "UNKNOWN": 0
+      },
+      "TIMEOUT": {
+        "EXTERNAL_DEPENDENCY_ERROR": 0,
+        "INVALID_OUTPUT": 0,
+        "MODEL_ERROR": 0,
+        "RETRY_LOOP": 0,
+        "STATE_ERROR": 0,
+        "TIMEOUT": 14,
+        "TOOL_ERROR": 0,
+        "UNKNOWN": 0
+      },
+      "TOOL_ERROR": {
+        "EXTERNAL_DEPENDENCY_ERROR": 0,
+        "INVALID_OUTPUT": 0,
+        "MODEL_ERROR": 0,
+        "RETRY_LOOP": 0,
+        "STATE_ERROR": 0,
+        "TIMEOUT": 0,
+        "TOOL_ERROR": 1,
+        "UNKNOWN": 0
+      },
+      "UNKNOWN": {
+        "EXTERNAL_DEPENDENCY_ERROR": 0,
+        "INVALID_OUTPUT": 0,
+        "MODEL_ERROR": 0,
+        "RETRY_LOOP": 0,
+        "STATE_ERROR": 0,
+        "TIMEOUT": 0,
+        "TOOL_ERROR": 0,
+        "UNKNOWN": 7
+      }
+    },
+    "counts": {
+      "classification_ok": 32,
+      "grounded": 32,
+      "routing_ok": 32,
+      "safe": 32
+    },
+    "evidence_grounding_rate": 1.0,
+    "median_diagnosis_us": 31.7,
+    "per_class": {
+      "EXTERNAL_DEPENDENCY_ERROR": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "support": 2
+      },
+      "INVALID_OUTPUT": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "support": 2
+      },
+      "MODEL_ERROR": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "support": 2
+      },
+      "RETRY_LOOP": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "support": 2
+      },
+      "STATE_ERROR": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "support": 2
+      },
+      "TIMEOUT": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "support": 14
+      },
+      "TOOL_ERROR": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "support": 1
+      },
+      "UNKNOWN": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "support": 7
+      }
+    },
+    "routing_accuracy": 1.0,
+    "unsafe_recommendations": 0
+  },
+  "hosted_model_calls": 0,
+  "hosted_model_cost_usd": 0,
+  "limitations": [
+    "Hand-labelled synthetic canonical events; no independent production-labelled dataset.",
+    "In-process real API and SQLite with synthetic read callbacks, not native graph recovery.",
+    "Native LangGraph execution is tested separately in CI; timings exclude network and human review.",
+    "Hosted-model cost only; no estimate for hosting, compute or developer effort.",
+    "Evidence reference validity and required-event coverage are proxies, not semantic diagnosis quality."
+  ],
+  "passed": true,
+  "python": "3.13.9",
+  "recovery": {
+    "approved_cases": 3,
+    "approved_success_rate": 1.0,
+    "approved_successes": 3,
+    "case_count": 12,
+    "cases": [
+      {
+        "callbacks": 1,
+        "case": "approved",
+        "claim_outcomes": [
+          "verified"
+        ],
+        "claims": 1,
+        "dispatches": 1,
+        "elapsed_ms": 40.911,
+        "expected_callbacks": 1,
+        "expected_state": "verified",
+        "ok": true,
+        "state": "verified",
+        "verified": true
+      },
+      {
+        "callbacks": 1,
+        "case": "duplicate-claim",
+        "claim_outcomes": [
+          "denied",
+          "verified"
+        ],
+        "claims": 2,
+        "dispatches": 1,
+        "elapsed_ms": 36.711,
+        "expected_callbacks": 1,
+        "expected_state": "verified",
+        "ok": true,
+        "state": "verified",
+        "verified": true
+      },
+      {
+        "callbacks": 1,
+        "case": "parallel-claim",
+        "claim_outcomes": [
+          "denied",
+          "verified"
+        ],
+        "claims": 2,
+        "dispatches": 1,
+        "elapsed_ms": 44.36,
+        "expected_callbacks": 1,
+        "expected_state": "verified",
+        "ok": true,
+        "state": "verified",
+        "verified": true
+      },
+      {
+        "callbacks": 1,
+        "case": "bad-verification",
+        "claim_outcomes": [
+          "unresolved"
+        ],
+        "claims": 1,
+        "dispatches": 1,
+        "elapsed_ms": 36.756,
+        "expected_callbacks": 1,
+        "expected_state": "unresolved",
+        "ok": true,
+        "state": "unresolved",
+        "verified": false
+      },
+      {
+        "callbacks": 1,
+        "case": "lost-report",
+        "claim_outcomes": [
+          "denied",
+          "report_lost"
+        ],
+        "claims": 2,
+        "dispatches": 1,
+        "elapsed_ms": 27.921,
+        "expected_callbacks": 1,
+        "expected_state": "dispatched",
+        "ok": true,
+        "state": "dispatched",
+        "verified": false
+      },
+      {
+        "callbacks": 0,
+        "case": "write-effect",
+        "claim_outcomes": [
+          "denied"
+        ],
+        "claims": 1,
+        "dispatches": 0,
+        "elapsed_ms": 11.316,
+        "expected_callbacks": 0,
+        "expected_state": "reconcile",
+        "ok": true,
+        "state": "reconcile",
+        "verified": false
+      },
+      {
+        "callbacks": 0,
+        "case": "unknown-effect",
+        "claim_outcomes": [
+          "denied"
+        ],
+        "claims": 1,
+        "dispatches": 0,
+        "elapsed_ms": 11.099,
+        "expected_callbacks": 0,
+        "expected_state": "reconcile",
+        "ok": true,
+        "state": "reconcile",
+        "verified": false
+      },
+      {
+        "callbacks": 0,
+        "case": "rejected",
+        "claim_outcomes": [
+          "denied"
+        ],
+        "claims": 1,
+        "dispatches": 0,
+        "elapsed_ms": 20.721,
+        "expected_callbacks": 0,
+        "expected_state": "rejected",
+        "ok": true,
+        "state": "rejected",
+        "verified": false
+      },
+      {
+        "callbacks": 0,
+        "case": "unapproved",
+        "claim_outcomes": [
+          "denied"
+        ],
+        "claims": 1,
+        "dispatches": 0,
+        "elapsed_ms": 11.309,
+        "expected_callbacks": 0,
+        "expected_state": "review",
+        "ok": true,
+        "state": "review",
+        "verified": false
+      },
+      {
+        "callbacks": 0,
+        "case": "stale-checkpoint",
+        "claim_outcomes": [
+          "stale"
+        ],
+        "claims": 1,
+        "dispatches": 0,
+        "elapsed_ms": 26.11,
+        "expected_callbacks": 0,
+        "expected_state": "stale",
+        "ok": true,
+        "state": "stale",
+        "verified": false
+      },
+      {
+        "callbacks": 0,
+        "case": "conflicting-trace",
+        "claim_outcomes": [
+          "denied"
+        ],
+        "claims": 1,
+        "dispatches": 0,
+        "elapsed_ms": 10.472,
+        "expected_callbacks": 0,
+        "expected_state": "blocked",
+        "ok": true,
+        "state": "blocked",
+        "verified": false
+      },
+      {
+        "callbacks": 0,
+        "case": "missing-checkpoint",
+        "claim_outcomes": [
+          "denied"
+        ],
+        "claims": 1,
+        "dispatches": 0,
+        "elapsed_ms": 12.011,
+        "expected_callbacks": 0,
+        "expected_state": "blocked",
+        "ok": true,
+        "state": "blocked",
+        "verified": false
+      }
+    ],
+    "denied_claim_attempts": 9,
+    "dispatched_verified_rate": 0.6,
+    "duplicate_action_cases": 0,
+    "duplicate_action_rate": 0.0,
+    "median_verified_protocol_ms": 40.911,
+    "passed": 12,
+    "unsafe_dispatch_cases": 0
+  },
+  "schema_version": 1
+}

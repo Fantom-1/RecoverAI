@@ -199,10 +199,24 @@ RA-18 promoted to main at `ba18a09` via [PR #3](https://github.com/Fantom-1/Reco
 passed. Issue #2 closed. The next priority is richer evidence-grounded diagnosis
 and recovery recommendations without expanding native replay authority.
 
-## RA-19 evidence-grounded diagnosis (candidate)
+## RA-19 evidence-grounded diagnosis (verified)
 
 Rule version 2 adds bounded event references, qualitative confidence, uncertainties,
 trace integrity and structured advisory actions. Native timeout eligibility has a
 separate strict gate; advisory output grants no execution permission. See
 [contract and evaluation](DIAGNOSIS.md) and [issue #4](https://github.com/Fantom-1/RecoverAI/issues/4).
 Promotion requires all existing CI checks and adversarial conflict/unknown-effect tests.
+
+RA-19 promoted at `1bbfb15` via [PR #5](https://github.com/Fantom-1/RecoverAI/pull/5).
+[Recovery matrix](https://github.com/Fantom-1/RecoverAI/actions/runs/51755801591),
+[deployment](https://github.com/Fantom-1/RecoverAI/actions/runs/51755801680), and
+[dependency audit](https://github.com/Fantom-1/RecoverAI/actions/runs/51755801592)
+all passed, including PostgreSQL, browser, both Compose backends and both Python versions.
+
+## RA-20 evaluation corpus (candidate)
+
+[Issue #6](https://github.com/Fantom-1/RecoverAI/issues/6): executable classification,
+grounding, routing and real API/worker protocol regression corpus. Local baseline:
+32/32 diagnosis and 12/12 recovery protocol expectations, zero duplicate callbacks
+and unsafe dispatches. See [evaluation details](EVALUATION.md). Full CI required before
+promotion; these synthetic cases do not establish real-world accuracy or reliability.

@@ -243,7 +243,7 @@ The bridge follows the JSON subset described in the [OTLP specification](https:/
 
 ## Performance and crash tests
 
-Run `python -m benchmarks.benchmark --count 300` for a JSON timing baseline.
+Run `python -m benchmarks.evaluate` for the [versioned diagnosis and safety evaluation](docs/EVALUATION.md), or `python -m benchmarks.benchmark --count 300` for a JSON timing baseline.
 The benchmark measures bounded SDK enqueue overhead, sequential API ingestion and (when
 LangGraph is installed) native checkpoint resume. See [delivery checkpoints](docs/CHECKPOINTS.md)
 for measured results and limitations. CI also kills test worker processes before and after

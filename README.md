@@ -5,6 +5,10 @@
 
 RecoverAI is a local-first experiment in human-approved recovery for AI agents. The first milestone resumes a failed LangGraph workflow from SQLite and blocks an uncertain external write.
 
+## Documentation
+
+Read the [complete RecoverAI documentation](https://yashkhedekar.me/docs/recoverai-overview) for installation, system architecture, framework integrations, diagnosis and recovery, API reference, security, and evaluation.
+
 ## Start RecoverAI locally
 
 With Docker running, clone this repository and run:

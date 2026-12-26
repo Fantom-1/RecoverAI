@@ -1,5 +1,6 @@
 """Dependency-free adapter lifecycle. Observation is not recovery authority."""
 from contextlib import contextmanager
+from json import JSONDecodeError
 from threading import RLock
 from uuid import uuid4
 
@@ -11,6 +12,11 @@ def failure(error):
     """Map recognized exceptions without exporting exception text or user data."""
     if isinstance(error, TimeoutError):
         return {"error_class": "TimeoutError", "error_code": "TIMEOUT"}
+    # Only allowlisted, typed signals; never inspect text, nested causes or class names.
+    if isinstance(error, JSONDecodeError):
+        return {"error_class": "JSONDecodeError", "error_code": "INVALID_OUTPUT"}
+    if isinstance(error, ConnectionError):
+        return {"error_class": "ConnectionError", "error_code": "EXTERNAL_DEPENDENCY_ERROR"}
     return {"error_class": "UnhandledError", "error_code": "UNKNOWN"}
 
 

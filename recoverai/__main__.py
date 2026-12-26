@@ -22,16 +22,22 @@ def database_url(explicit=None):
 
 def main():
     parser = argparse.ArgumentParser(description="RecoverAI local trace and recovery service")
-    parser.add_argument("command", choices=["init", "serve", "owner", "start", "doctor"])
+    parser.add_argument("command", choices=["init", "serve", "owner", "start", "doctor", "demo"])
     parser.add_argument("--database", help="Override the database configuration (prefer environment for secrets)")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
-    parser.add_argument("--framework",choices=["python","langgraph","openai-agents","pydantic-ai"],default="python",help="Framework to check with doctor")
-    parser.add_argument("--json",action="store_true",help="Output doctor results as JSON")
+    parser.add_argument("--framework",choices=["python","langgraph","langchain","openai-agents","pydantic-ai"],default="python",help="Framework for doctor or demo")
+    parser.add_argument("--json",action="store_true",help="Output doctor or demo results as JSON")
+    parser.add_argument("--fail", action="store_true", help="Inject a deliberate timeout in the local demo")
     parser.add_argument("--rotate-owner",help="Replace existing owner credential using trusted local database access (owner command only)")
     args = parser.parse_args()
     if args.rotate_owner and args.command!="owner":
         parser.error("--rotate-owner is only valid with the owner command")
+    if args.fail and args.command != "demo":
+        parser.error("--fail is only valid with the demo command")
+    if args.command == "demo":
+        from .demo import demo
+        raise SystemExit(demo(args.framework, args.fail, args.json))
     if args.command=="doctor":
         from .doctor import doctor
         raise SystemExit(doctor(args.framework,args.json))

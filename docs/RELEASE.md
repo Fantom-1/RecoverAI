@@ -21,7 +21,7 @@ python scripts/verify_distribution.py dist
 Use a separate clean environment and install the resulting wheel by path,
 with constraints and the extras needed by your application. The release CI
 tests the dependency-free SDK and then the server and LangGraph extensions.
-RA-25 also exercises isolated server, LangGraph, OpenAI Agents SDK and Pydantic AI
+RA-25/RA-26 also exercises isolated server, LangGraph, LangChain Core, OpenAI Agents SDK and Pydantic AI
 extras independently, plus the combined install, on hosted Linux, Windows and
 macOS runners for Python 3.12 and 3.13. Required installed-wheel conformance suites
 must run without skips. This is a runner-specific compatibility check, not a
@@ -76,6 +76,6 @@ are observation-only. See [security](SECURITY.md), [deployment](DEPLOYMENT.md),
 - Durable LangGraph continuation with explicit review, verification and stale
   checkpoint/runtime denial; unknown side effects and lost reports fail closed.
 - Scoped trace ingestion, OTLP JSON subset, SQLite/PostgreSQL, API and dashboard.
-- Optional generic Python, OpenAI Agents SDK and Pydantic AI observation.
+- Optional generic Python, LangChain Core, OpenAI Agents SDK and Pydantic AI observation.
 - Evidence-linked deterministic diagnosis and opt-in assisted diagnosis with
   validation and fallback. No advisory result grants execution permission.

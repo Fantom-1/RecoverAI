@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id);
 let owner="",project="",execution="",cursor=null,epoch=0,projectEpoch=0;
 let projectRows=[],loadedRuns=[],loadingMore=false;
-const frameworkNames={"langgraph":"LangGraph","openai-agents":"OpenAI Agents SDK","pydantic-ai":"Pydantic AI","python":"Python / custom","opentelemetry":"OpenTelemetry"};
+const frameworkNames={"langgraph":"LangGraph","langchain":"LangChain Core","openai-agents":"OpenAI Agents SDK","pydantic-ai":"Pydantic AI","python":"Python / custom","opentelemetry":"OpenTelemetry"};
 const frameworkName=value=>Object.hasOwn(frameworkNames,value)?frameworkNames[value]:value||"Unknown";
 const selectedProject=()=>projectRows.find(r=>r.id===project);
 const displayDate=value=>value&&Number.isFinite(Date.parse(value))?new Date(value).toLocaleString():"Not recorded";
@@ -28,10 +28,11 @@ function displayConnection(target,p,row){
  const details=el("details"), summary=el("summary","Connection setup");details.append(summary);
  const framework=selectedProject()?.framework||"python";
  const examples={
-   langgraph:['python -m pip install -e ".[langgraph]"','with RecoverAI() as observer:\n    result = observer.instrument(graph).invoke(input)'],
-   "openai-agents":['python -m pip install -e ".[agents]"','with RecoverAI() as observer:\n    result = await observer.run_agents(agent, prompt)'],
-   "pydantic-ai":['python -m pip install -e ".[pydantic]"','with RecoverAI() as observer:\n    result = await observer.run_pydantic(agent, prompt)'],
-   python:['python -m pip install -e .','with RecoverAI() as observer:\n    with observer.observe() as trace:\n        with trace.step("retrieve"):\n            result = retrieve()']
+   langgraph:['python -m pip install -c constraints-ci.txt ".[langgraph]"','with RecoverAI() as observer:\n    result = observer.instrument(graph).invoke(input)'],
+   langchain:['python -m pip install -c constraints-ci.txt ".[langchain]"','with RecoverAI() as observer:\n    result = observer.run_langchain(chain, input)'],
+   "openai-agents":['python -m pip install -c constraints-ci.txt ".[agents]"','with RecoverAI() as observer:\n    result = await observer.run_agents(agent, prompt)'],
+   "pydantic-ai":['python -m pip install -c constraints-ci.txt ".[pydantic]"','with RecoverAI() as observer:\n    result = await observer.run_pydantic(agent, prompt)'],
+   python:['python -m pip install .','with RecoverAI() as observer:\n    with observer.observe() as trace:\n        with trace.step("retrieve"):\n            result = retrieve()']
  };
  const example=Object.hasOwn(examples,framework)?examples[framework]:null;
  details.append(el("p","Set these environment values in your application. Use a secret manager or masked prompt for the token.","muted"),
@@ -39,7 +40,9 @@ function displayConnection(target,p,row){
    el("p","Check the connection:","muted"),
    el("pre","recoverai doctor"+(example?" --framework "+framework:"")));
  if(example)details.append(el("p","From the RecoverAI source checkout, install the integration in your application environment and wrap your existing application:","muted"),
-   el("pre",example[0]),el("pre","from recoverai import RecoverAI\n\n"+example[1]));
+   el("pre",example[0]),el("p","Try a local demo before connecting your own application:","muted"),
+   el("pre","recoverai demo --framework "+framework+"\nrecoverai demo --framework "+framework+" --fail"),
+   el("pre","from recoverai import RecoverAI\n\n"+example[1]));
  else if(framework==="opentelemetry")details.append(el("p","Configure your OTLP HTTP JSON exporter with the endpoint and headers below. Native recovery is not supported.","muted"),
     el("pre","POST "+location.origin+"/v1/traces\nAuthorization: Bearer <your ingestion token>\nX-RecoverAI-Project: "+p));
  details.open=true;target.append(details);

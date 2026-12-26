@@ -1,6 +1,7 @@
 import importlib.util
 import threading
 import unittest
+from unittest.mock import patch
 from recoverai.sdk import EventSink, Trace
 
 
@@ -22,6 +23,19 @@ class SDK(unittest.TestCase):
         Trace(sink,"test","1","v1").emit("run.started")
         self.assertTrue(sink.close())
         self.assertEqual(sink.dropped,1)
+
+    def test_request_timeout_is_bounded_and_never_retries(self):
+        for bad in (0, 11, True, 2.5):
+            with self.assertRaises(ValueError):
+                EventSink("http://127.0.0.1:1", "project", "token", request_timeout=bad)
+        with patch("recoverai.sdk.collector_opener") as opener:
+            opener.return_value.open.side_effect = TimeoutError("deliberate timeout")
+            sink = EventSink("http://127.0.0.1:1", "project", "token", request_timeout=8)
+            Trace(sink, "python", "1", "v1").emit("run.started")
+            self.assertTrue(sink.close())
+            self.assertEqual(sink.stats()["dropped"], 1)
+            opener.return_value.open.assert_called_once()
+            self.assertEqual(opener.return_value.open.call_args.kwargs["timeout"], 8)
 
     def test_bounded_backpressure_stats(self):
         started,release=threading.Event(),threading.Event()

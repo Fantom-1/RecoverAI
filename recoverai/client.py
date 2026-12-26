@@ -33,9 +33,10 @@ class RecoverAI:
     No network request or stored credential at initialization. Use one client per process,
     not per node, and close it on application shutdown to drain the bounded queue.
     """
-    def __init__(self, *, url=None, project=None, token=None, build=None, capacity=1000):
+    def __init__(self, *, url=None, project=None, token=None, build=None, capacity=1000, request_timeout=2):
         self.settings=Settings.from_env(url=url,project=project,token=token,build=build)
-        self._sink=EventSink(self.settings.url,self.settings.project,self.settings.token,capacity=capacity)
+        self._sink=EventSink(self.settings.url,self.settings.project,self.settings.token,capacity=capacity,
+                             request_timeout=request_timeout)
         self._lock=threading.Lock()
         self._skipped=0
 
@@ -52,6 +53,26 @@ class RecoverAI:
         except ModuleNotFoundError:
             raise RuntimeError("Install the LangGraph extra: pip install recoverai[langgraph]") from None
         return InstrumentedGraph(graph,self,resolved,capture_checkpoint,invoke)
+
+    def run_langchain(self, runnable, input, *, config=None, build=None, **kwargs):
+        """Observe a synchronous LangChain Core Runnable.invoke (optional extra)."""
+        if not callable(getattr(runnable, "invoke", None)):
+            raise TypeError("An existing Runnable with invoke() is required")
+        resolved = identifier(build if build is not None else (self.settings.build or "dev"),
+                              "workflow build")
+        if self._sink.closed or (config is not None and not isinstance(config, dict)) or (
+            isinstance(config, dict) and config.get("callbacks") is not None and
+            not isinstance(config["callbacks"], list)
+        ):
+            self._skip()
+            return runnable.invoke(input, config=config, **kwargs)
+        try:
+            from .langchain_adapter import invoke
+        except ModuleNotFoundError as error:
+            if error.name == "langchain_core":
+                raise RuntimeError("Install the LangChain extra: pip install recoverai[langchain]") from None
+            raise
+        return invoke(runnable, input, sink=self._sink, build=resolved, config=config, **kwargs)
 
     async def run_agents(self, starting_agent, input, *, build=None, hooks=None, **kwargs):
         """Observe one OpenAI Agents SDK Runner.run invocation (optional extra)."""

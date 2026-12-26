@@ -14,6 +14,7 @@ the only supported route to human-approved checkpoint recovery.
 | Integration | Observe | Native recovery |
 | --- | --- | --- |
 | LangGraph (pinned tested Python version family; synchronous invoke) | Yes | Restricted compatible SQLite workflow, explicit worker and read-only policy |
+| LangChain Core 1.9.6 (RA-26 candidate) | Synchronous Runnable invoke callback lifecycle | No |
 | OpenAI Agents SDK 0.30.0 (verified on existing Linux CI) | Async nonstreaming run hooks | No |
 | Pydantic AI slim 2.84.0 (verified on existing Linux CI) | Async graph iterator, aggregate response/tool stages | No |
 | Generic Python context manager or callback session | Yes | No |
@@ -115,5 +116,7 @@ not as evidence of replay safety. Document installation extras and supported ver
 than automatically installing all frameworks for every user.
 
 See [onboarding](ONBOARDING.md) and the [conformance tests](../tests/test_adapters.py).
+
+RA-26: see [LangChain Core adapter](LANGCHAIN.md) for scope and limits.
 
 RA-18 and RA-22: see [Agents SDK integration](AGENTS_SDK.md) and [Pydantic AI integration](PYDANTIC_AI.md) for installation and evidence limits. RA-25 adds cross-platform installed-wheel conformance checks; a new platform is not supported merely because it is in the matrix. Additional framework integrations remain observation-only until their own conformance gate passes. Native continuation requires a separate framework-specific safety proof.

@@ -60,7 +60,7 @@ jobs:
               run("-m", "pip", "install", "--no-deps", str(wheel))
               run("-I", "-c", "from recoverai import RecoverAI; from importlib.metadata import version, requires; import sys; assert version('recoverai') == sys.argv[1]; assert all('extra ==' in x for x in (requires('recoverai') or []))", inventory["version"])
               subprocess.run([str(cli), "--help"], cwd=work, env=clean_env, check=True)
-              run("-m", "pip", "install", "-c", str(root / "constraints-ci.txt"), str(wheel) + "[server,langgraph,agents,pydantic,dev]")
+              run("-m", "pip", "install", "-c", str(root / "constraints-ci.txt"), str(wheel) + "[server,langgraph,langchain,agents,pydantic,dev]")
               run("-m", "pip", "check")
               run("-I", "-c", "from langgraph.checkpoint.sqlite import SqliteSaver; from agents import Runner; from pydantic_ai import Agent; from recoverai.api import create_app; from recoverai.storage import make_engine,migrate; from fastapi.testclient import TestClient; e=make_engine('sqlite:///candidate.db'); migrate(e); c=TestClient(create_app(e)); assert c.get('/').status_code==200; assert c.get('/health').status_code==200; c.close(); e.dispose()")
               extracted = work / "source"
@@ -80,7 +80,7 @@ jobs:
                   "print(json.dumps(dict(tests=r.testsRun,skipped=len(r.skipped),failures=len(r.failures),errors=len(r.errors)))); "
                   "sys.exit(0 if r.wasSuccessful() and r.testsRun and not r.skipped else 1)"
               )
-              for name in ("test_adapters.py", "test_agents.py", "test_pydantic.py", "test_restart.py", "test_policy.py", "test_demo.py", "test_onboarding_api.py"):
+              for name in ("test_adapters.py", "test_langchain.py", "test_agents.py", "test_pydantic.py", "test_restart.py", "test_policy.py", "test_demo.py", "test_onboarding_api.py"):
                   result = subprocess.run([str(py), "-c", runner, name], cwd=work, env=clean_env,
                                           stdout=subprocess.PIPE, text=True, check=True)
                   test_counts[name] = json.loads(result.stdout.splitlines()[-1])
@@ -88,6 +88,7 @@ jobs:
               profiles = {
                   "server": "from recoverai.api import create_app",
                   "langgraph": "from langgraph.checkpoint.sqlite import SqliteSaver; from recoverai.langgraph_adapter import invoke",
+                  "langchain": "from langchain_core.runnables import RunnableLambda; from recoverai.langchain_adapter import invoke",
                   "agents": "from agents import Runner; from recoverai.agents_adapter import run_agents",
                   "pydantic": "from pydantic_ai import Agent; from recoverai.pydantic_adapter import run_pydantic",
               }

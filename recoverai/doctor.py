@@ -40,7 +40,7 @@ def get(settings,path,*,authenticated=False):
 def check(framework="python"):
     result={"configuration":"ok","collector":"not_checked","ingestion":"not_checked",
             "first_event_received":None,"framework":framework,"framework_status":"ok"}
-    packages={"langgraph":"langgraph","openai-agents":"openai-agents","pydantic-ai":"pydantic-ai-slim"}
+    packages={"langchain":"langchain-core","langgraph":"langgraph","openai-agents":"openai-agents","pydantic-ai":"pydantic-ai-slim"}
     if framework in packages:
         try:
             result["framework_version"]=version(packages[framework])

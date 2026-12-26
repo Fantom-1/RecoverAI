@@ -47,6 +47,8 @@ It is observation-only unless the separate native recovery protocol is explicitl
 See [onboarding and troubleshooting](docs/ONBOARDING.md) for safe token entry, first-run examples,
 export statistics, and framework-neutral Python observation.
 
+For synchronous LangChain Core Runnables, see the [LangChain integration guide](docs/LANGCHAIN.md). Observation only; native replay is not supported.
+
 For an optional async OpenAI Agents SDK observation adapter, see the [Agents SDK integration guide](docs/AGENTS_SDK.md). Native replay remains LangGraph-only.
 
 ## Try your first observed execution
@@ -60,7 +62,7 @@ recoverai demo --framework langgraph
 recoverai demo --framework langgraph --fail
 ```
 
-The deliberate timeout exits with code 3. Substitute `python`, `openai-agents`
+The deliberate timeout exits with code 3. Substitute `python`, `langchain`, `openai-agents`
 or `pydantic-ai` for LangGraph, using the matching installation extra.
 The demo requires a local loopback collector and no model key or source checkout.
 Inspect the result in the dashboard; the demo is observation-only and does

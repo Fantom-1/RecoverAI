@@ -60,6 +60,7 @@ candidate wheel, substitute its actual local path for the dot.
 | --- | --- | --- |
 | Generic Python | `python -m pip install .` | `python` |
 | LangGraph | `python -m pip install -c constraints-ci.txt ".[langgraph]"` | `langgraph` |
+| LangChain Core | `python -m pip install -c constraints-ci.txt ".[langchain]"` | `langchain` |
 | OpenAI Agents SDK | `python -m pip install -c constraints-ci.txt ".[agents]"` | `openai-agents` |
 | Pydantic AI | `python -m pip install -c constraints-ci.txt ".[pydantic]"` | `pydantic-ai` |
 

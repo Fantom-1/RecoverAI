@@ -48,6 +48,17 @@ def _langgraph(client, fail):
     return result["value"]
 
 
+def _langchain(client, fail):
+    from langchain_core.runnables import RunnableLambda
+
+    def increment(value):
+        _operation(fail)
+        return value + 1
+
+    chain = RunnableLambda(lambda value: value) | RunnableLambda(increment)
+    return client.run_langchain(chain, 1)
+
+
 async def _agents(client, fail):
     from agents import Agent, Model, ModelResponse, RunConfig, Usage
     from openai.types.responses import ResponseOutputMessage, ResponseOutputText
@@ -106,6 +117,8 @@ def run_demo(framework="python", fail=False):
                     value = _python(client, fail)
                 elif framework == "langgraph":
                     value = _langgraph(client, fail)
+                elif framework == "langchain":
+                    value = _langchain(client, fail)
                 elif framework == "openai-agents":
                     value = asyncio.run(_agents(client, fail))
                 elif framework == "pydantic-ai":

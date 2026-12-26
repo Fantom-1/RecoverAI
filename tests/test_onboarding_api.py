@@ -166,7 +166,7 @@ class LiveOnboarding(unittest.TestCase):
                             statuses=[api.get(f"/api/executions/{item}/graph",params={"project_id":pid}).json()["status"] for item in ids]
                             self.assertCountEqual(statuses,["completed","completed","failed"])
                         # Installed CLI demos exercise each real supported integration.
-                        profiles = {"python": None, "langgraph": "langgraph",
+                        profiles = {"python": None, "langgraph": "langgraph", "langchain": "langchain_core",
                                     "openai-agents": "agents", "pydantic-ai": "pydantic_ai"}
                         for framework, dependency in profiles.items():
                             if dependency and importlib.util.find_spec(dependency) is None:
@@ -190,6 +190,12 @@ class LiveOnboarding(unittest.TestCase):
                                                      params={"project_id":pid}).json()
                                     self.assertEqual(detail["status"], "failed" if fail else "completed")
                                     self.assertFalse(detail["recoverable"])
+                                    if framework != "langgraph" and fail:
+                                        eid = next(iter(after-before))
+                                        denied = api.post(f"/api/executions/{eid}/recovery-proposals",
+                                            params={"project_id":pid}, json={"thread":"demo","build":"quickstart-v2"})
+                                        self.assertEqual(denied.status_code, 409)
+                                        self.assertIn("observation-only", denied.json()["detail"])
                         api.delete(f"/api/projects/{pid}/tokens/{token['id']}").raise_for_status()
                         blocked = subprocess.run([sys.executable, "-m", "recoverai", "demo", "--json"],
                                                  capture_output=True, text=True, timeout=20)

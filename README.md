@@ -84,6 +84,7 @@ This is a local engineering alpha. Native recovery is restricted to explicitly r
 - [Phase checkpoints and routing](docs/CHECKPOINTS.md)
 - [Interface design direction](docs/DESIGN.md)
 - [Application onboarding](docs/ONBOARDING.md)
+- [Dashboard and execution summary contract](docs/DASHBOARD.md)
 - [Framework adapter contract and support matrix](docs/ADAPTERS.md)
 - [Security and data lifecycle](docs/SECURITY.md)
 - [First sprint](docs/SPRINT.md)

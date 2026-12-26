@@ -254,3 +254,18 @@ to establish actual framework interoperability and dependency compatibility.
 Initial RA-22 candidate e5c531d: [strict audit](https://github.com/Fantom-1/RecoverAI/actions/runs/51950345125) passed, with MIT license metadata for the four new packages. [Recovery CI](https://github.com/Fantom-1/RecoverAI/actions/runs/51950345115) exposed a test setup incompatibility: the 2.84 Agent constructor does not accept instrument=False. Remove that argument; CI disables the OpenTelemetry SDK and test models prohibit hosted model requests. Pin the additional audited dependencies. Fresh verification required.
 
 RA-22 fix candidate 6cb2bd4: [deployment](https://github.com/Fantom-1/RecoverAI/actions/runs/51950714684) and [audit](https://github.com/Fantom-1/RecoverAI/actions/runs/51950714690) passed. The [recovery matrix](https://github.com/Fantom-1/RecoverAI/actions/runs/51950714686) reached real SDK execution; Python 3.12 passed 122/123 tests, with a handled-retry message fixture assumption failing. Correct the fixture to verify actual callback counts, model rounds, privacy and terminal integrity rather than requiring an SDK-specific message representation. All gates must rerun.
+
+
+RA-22 verified and promoted at 677cf71 via [PR #13](https://github.com/Fantom-1/RecoverAI/pull/13).
+Both Python versions passed all 123 tests; [recovery matrix](https://github.com/Fantom-1/RecoverAI/actions/runs/51950994635),
+[deployment](https://github.com/Fantom-1/RecoverAI/actions/runs/51950994622) and
+[audit](https://github.com/Fantom-1/RecoverAI/actions/runs/51950994621) passed.
+
+## RA-23 dashboard and first-run experience (candidate)
+
+[Issue #11](https://github.com/Fantom-1/RecoverAI/issues/11). Original responsive UI
+with no additional frontend runtime dependencies; page-bounded execution summaries,
+loaded-run filtering, provider-aware onboarding and a node evidence inspector.
+See [dashboard contract and acceptance](DASHBOARD.md). Local SQLite API tests:
+13 passed, 2 optional SDK skips; OTLP: 5 passed; dashboard assets: 1 passed.
+CI must establish both database backends, browser workflow, packaging and strict audit.

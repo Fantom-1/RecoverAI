@@ -3,47 +3,80 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>RecoverAI | Execution workspace</title>
 <link rel="stylesheet" href="/assets/style.css">
 <script src="/assets/app.js" defer></script>
 </head>
 <body>
-<header><a href="/" class="brand"><span class="mark">R</span> RecoverAI</a><span class="env"><i></i> Local workspace</span><a href="/docs">API docs</a><button id="logout" hidden>Disconnect</button></header>
-<main>
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+<a href="/" class="brand"><span class="mark" aria-hidden="true">R</span>RecoverAI</a>
+<span class="env">Self-hosted workspace</span>
+<div class="top-actions"><a href="/docs">API docs</a><button id="logout" hidden>Disconnect</button></div>
+</header>
+<main id="main">
 <section id="login" class="login card">
+<span class="mark login-mark" aria-hidden="true">R</span>
 <h1>Connect your workspace</h1><p class="muted">Enter the owner token printed by the RecoverAI CLI. It stays in memory for this session.</p>
 <form id="loginForm"><label for="key">Owner token</label><input id="key" type="password" required autocomplete="off" spellcheck="false"><button class="primary">Connect</button></form>
 <p id="loginError" role="alert"></p>
 </section>
 <section id="workspace" hidden>
-<div class="heading"><div><h1>Executions</h1><p class="muted">Inspect agent failures and review checkpoint recovery.</p></div><button id="refresh">Refresh</button></div>
-<div id="notice" role="status" aria-live="polite"></div>
 <div class="layout">
-<aside class="card sidebar">
-<h2>Project</h2><label for="projects" class="sr">Select project</label><select id="projects"></select>
-<details><summary>New project</summary><form id="createProject"><label for="projectName">Project name</label><input id="projectName" required maxlength="120"><label for="projectFramework">Framework</label><select id="projectFramework"><option value="langgraph">LangGraph</option><option value="python">Python / custom</option><option value="opentelemetry">OpenTelemetry</option></select><button>Create project</button></form></details>
+<aside class="sidebar" aria-label="Workspace">
+<div class="side-inner">
+<div class="project-picker"><label for="projects">Project</label><select id="projects"></select></div>
+<nav aria-label="Workspace navigation">
+<a href="#overview">Overview</a><a href="#executionList">Executions</a><a href="#connectPanel">Integrations</a>
+</nav>
+<section class="side-section">
+<details id="newProject"><summary>New project</summary><form id="createProject"><label for="projectName">Project name</label><input id="projectName" required maxlength="120"><label for="projectFramework">Framework</label><select id="projectFramework"><option value="langgraph">LangGraph</option><option value="openai-agents">OpenAI Agents SDK</option><option value="pydantic-ai">Pydantic AI</option><option value="python">Python / custom</option><option value="opentelemetry">OpenTelemetry</option></select><button class="primary">Create project</button></form></details>
+</section>
+<section id="connectPanel" class="side-section"><h2>Integration</h2><p id="frameworkInfo" class="muted"></p>
 <button id="issueToken">Create ingestion token</button>
 <button id="manageTokens">Manage tokens</button>
 <div id="tokenOutput"></div>
-<hr><h2>Runs</h2><ul id="runs"></ul><button id="more" hidden>Load more</button>
+</section>
+<p class="side-footer">RecoverAI &middot; Apache-2.0</p>
+</div>
 </aside>
-<section class="detail">
-<div class="card" id="empty"><h2>Select an execution</h2><p class="muted">Agent runs appear here after the SDK sends events.</p></div>
-<div id="detail" hidden>
-<section class="card"><div class="heading"><div><span class="eyebrow">Execution</span><h2 id="runTitle"></h2></div><span id="runStatus" class="status"></span></div>
-<div class="metrics"><div><span>Attempts</span><strong id="count">–</strong></div><div><span>Trace integrity</span><strong id="integrity">–</strong></div><div><span>Checkpoint</span><strong id="checkpoint">–</strong></div></div>
-<p id="issues" class="muted"></p><div id="lineage" class="actions"></div></section>
-<section class="card"><h2>Execution graph</h2><p class="muted">Observed attempts in execution order. Dependency links appear when supplied by the adapter.</p><ol id="nodes" class="nodes"></ol></section>
-<section class="card"><h2>Diagnosis</h2><div id="diagnosis"></div></section>
-<section class="card"><h2>Recovery</h2><div id="recovery"></div>
-<form id="register"><p class="muted">Register the application's existing native thread and workflow build. A worker must provide matching evidence before approval is available.</p><div class="fields"><label>Thread ID<input id="thread" required maxlength="96"></label><label>Build ID<input id="build" required maxlength="96"></label></div><button>Register recovery worker</button></form>
-<div id="workerOutput"></div></section>
-<section class="card"><details><summary>Event timeline</summary><div id="events"></div></details></section>
+<div class="content">
+<section id="overview">
+<div class="heading page-heading"><div><p class="breadcrumb">Workspace / Overview</p><h1 id="projectTitle">Executions</h1><p class="muted">Understand failures. Review evidence. Recover safely.</p></div><button id="refresh">Refresh</button></div>
+<div id="notice" role="status" aria-live="polite"></div>
+<div class="overview-heading"><h2>Execution health</h2><small id="summaryScope" class="muted">Loaded executions only</small></div>
+<div class="metrics overview-metrics" aria-label="Loaded execution counts">
+<div><span>Loaded runs</span><strong id="totalRuns">0</strong></div>
+<div><span>Reported completed</span><strong id="completedRuns" class="good">0</strong></div>
+<div><span>Reported failed</span><strong id="failedRuns" class="bad">0</strong></div>
+<div><span>Other statuses</span><strong id="otherRuns">0</strong></div>
 </div>
 </section>
+<section id="executionList" class="card run-card">
+<div class="heading"><h2>Executions</h2><span class="muted" id="listCount" aria-live="polite">0 shown</span></div>
+<div class="filters"><div><label for="runSearch">Search loaded runs</label><input id="runSearch" type="search" placeholder="Execution ID or framework"></div><div><label for="runFilter">Reported status</label><select id="runFilter"><option value="">All statuses</option><option value="failed">Failed</option><option value="completed">Completed</option><option value="running">Running</option><option value="interrupted">Interrupted</option><option value="observed">Observed (OTLP)</option><option value="unknown">Unknown</option></select></div></div>
+<div class="run-head" aria-hidden="true"><span>Execution</span><span>Framework</span><span>Reported status</span><span>Started</span></div>
+<ul id="runs" class="run-list"></ul><p id="noMatches" class="muted" hidden>No loaded executions match these filters.</p><button id="more" hidden>Load more</button>
+</section>
+<section class="detail" aria-label="Execution details">
+<div class="card empty" id="empty"><h2>Select an execution</h2><p class="muted">Agent runs appear here after the SDK sends events.</p></div>
+<div id="detail" hidden>
+<section class="card detail-header"><div class="heading"><div><span class="eyebrow">Execution detail</span><h2 id="runTitle"></h2><p id="runMeta" class="muted"></p></div><span id="runStatus" class="status"></span></div>
+<div class="metrics detail-metrics"><div><span>Attempts</span><strong id="count">-</strong></div><div><span>Trace integrity</span><strong id="integrity">-</strong></div><div><span>Checkpoint reference</span><strong id="checkpoint">-</strong></div></div>
+<p id="issues" class="muted"></p><div id="lineage" class="actions"></div><nav class="detail-nav" aria-label="Execution sections"><a href="#graphPanel">Graph</a><a href="#diagnosisPanel">Diagnosis</a><a href="#recoveryPanel">Recovery</a><a href="#timelinePanel">Events</a></nav></section>
+<section class="card" id="graphPanel"><h2>Execution graph</h2><p class="muted">Select an attempt to inspect recorded evidence. Dependencies appear only when reported by the adapter.</p><div class="graph-layout"><ol id="nodes" class="nodes"></ol><section id="nodeInspector" class="inspector" aria-label="Node inspector"><h3>Node inspector</h3><p class="muted">Select a node to inspect it.</p></section></div><details id="checkpointPanel"><summary>Recorded checkpoints</summary><div id="checkpointDetails"></div></details></section>
+<section class="card" id="diagnosisPanel"><h2>Diagnosis</h2><div id="diagnosis"></div></section>
+<section class="card" id="recoveryPanel"><h2>Recovery</h2><div id="recovery"></div>
+<form id="register"><p class="muted">Register the application's existing native thread and workflow build. A worker must provide matching evidence before approval is available.</p><div class="fields"><label>Thread ID<input id="thread" required maxlength="96"></label><label>Build ID<input id="build" required maxlength="96"></label></div><button>Register recovery worker</button></form>
+<div id="workerOutput"></div></section>
+<section class="card" id="timelinePanel"><details><summary>Event timeline</summary><div id="events"></div></details></section>
+</div>
+</section>
+<footer>RecoverAI &middot; Development preview &middot; Apache-2.0</footer>
+</div>
 </div>
 </section>
 </main>
-<footer>RecoverAI • Development preview • Apache-2.0</footer>
 </body>
 </html>

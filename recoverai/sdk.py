@@ -9,9 +9,12 @@ from uuid import uuid4
 
 
 class EventSink:
-    def __init__(self, url, project, token, *, transport=None, capacity=1000):
+    def __init__(self, url, project, token, *, transport=None, capacity=1000, request_timeout=2):
         if capacity < 1:
             raise ValueError("capacity must be positive")
+        if type(request_timeout) is not int or not 1 <= request_timeout <= 10:
+            raise ValueError("request_timeout must be an integer from 1 to 10 seconds")
+        self.request_timeout = request_timeout
         self.url, self.project, self.token = url, project, token
         self.transport = transport or self._send
         self.pending = queue.Queue(maxsize=capacity)
@@ -27,7 +30,7 @@ class EventSink:
         req = Request(self.url.rstrip("/") + "/api/executions/events",
                       data=json.dumps(event).encode(), method="POST",
                       headers={"Authorization":"Bearer " + self.token, "Content-Type":"application/json"})
-        with collector_opener(self.url).open(req, timeout=2) as response:
+        with collector_opener(self.url).open(req, timeout=self.request_timeout) as response:
             if response.status not in (200, 201):
                 raise RuntimeError("collector rejected event")
 

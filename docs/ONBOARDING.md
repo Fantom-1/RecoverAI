@@ -79,6 +79,7 @@ or real framework invocation with a local model fixture, not a hosted model
 call. The deliberate timeout is an expected nonzero exit (3). Exit 0 means
 the successful fixture completed and the exporter reported delivery; exit 1
 means connection, runtime or delivery failure; exit 2 means invalid configuration.
+The demo waits up to 30 seconds for its local exporter to drain, with an eight-second per-request limit; it never retries a failed delivery. Ordinary SDK calls retain the default two-second request and five-second close limits.
 Use `--json` for a machine-readable report. No raw state, prompts, credential or
 exception text is printed by the demo. Delivery counts are not a guarantee of
 complete trace projection; inspect the dashboard for the actual status and gaps.

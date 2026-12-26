@@ -177,7 +177,7 @@ class LiveOnboarding(unittest.TestCase):
                                     command = [sys.executable, "-m", "recoverai", "demo", "--framework", framework, "--json"]
                                     if fail:
                                         command.append("--fail")
-                                    process = subprocess.run(command, capture_output=True, text=True, timeout=45)
+                                    process = subprocess.run(command, capture_output=True, text=True, timeout=75)
                                     self.assertEqual(process.returncode, expected, process.stdout + process.stderr)
                                     self.assertNotIn(token["token"], process.stdout + process.stderr)
                                     report = json.loads(process.stdout)

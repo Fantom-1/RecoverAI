@@ -109,34 +109,34 @@ def run_demo(framework="python", fail=False):
     if code:
         result["next_step"] = connection["next_step"]
         return code, result
-    client = RecoverAI(url=settings.url, project=settings.project, token=settings.token, build="quickstart-v2")
+    client = RecoverAI(url=settings.url, project=settings.project, token=settings.token, build="quickstart-v2", request_timeout=8)
     try:
-        with client:
-            try:
-                if framework == "python":
-                    value = _python(client, fail)
-                elif framework == "langgraph":
-                    value = _langgraph(client, fail)
-                elif framework == "langchain":
-                    value = _langchain(client, fail)
-                elif framework == "openai-agents":
-                    value = asyncio.run(_agents(client, fail))
-                elif framework == "pydantic-ai":
-                    value = asyncio.run(_pydantic(client, fail))
-                else:
-                    raise ValueError("Unknown demo framework")
-                if value != 2 or fail:
-                    result["status"] = "unexpected_result"
-                else:
-                    result["status"] = "completed"
-            except TimeoutError:
-                result["status"] = "failed_as_requested" if fail else "unexpected_error"
-            except Exception:
-                result["status"] = "unexpected_error"
+        try:
+            if framework == "python":
+                value = _python(client, fail)
+            elif framework == "langgraph":
+                value = _langgraph(client, fail)
+            elif framework == "langchain":
+                value = _langchain(client, fail)
+            elif framework == "openai-agents":
+                value = asyncio.run(_agents(client, fail))
+            elif framework == "pydantic-ai":
+                value = asyncio.run(_pydantic(client, fail))
+            else:
+                raise ValueError("Unknown demo framework")
+            if value != 2 or fail:
+                result["status"] = "unexpected_result"
+            else:
+                result["status"] = "completed"
+        except TimeoutError:
+            result["status"] = "failed_as_requested" if fail else "unexpected_error"
+        except Exception:
+            result["status"] = "unexpected_error"
     finally:
+        drained = client.close(timeout=30)
         result["delivery"] = client.stats()
     stats = result["delivery"]
-    if (stats["delivered"] == 0 or stats["dropped"] or stats["queued_or_in_flight"]
+    if (not drained or stats["delivered"] == 0 or stats["dropped"] or stats["queued_or_in_flight"]
         or stats["skipped_invocations"]):
         result["next_step"] = "Delivery is incomplete. Check collector and queue stats; do not infer a complete trace."
         return 1, result

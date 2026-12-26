@@ -33,9 +33,10 @@ class RecoverAI:
     No network request or stored credential at initialization. Use one client per process,
     not per node, and close it on application shutdown to drain the bounded queue.
     """
-    def __init__(self, *, url=None, project=None, token=None, build=None, capacity=1000):
+    def __init__(self, *, url=None, project=None, token=None, build=None, capacity=1000, request_timeout=2):
         self.settings=Settings.from_env(url=url,project=project,token=token,build=build)
-        self._sink=EventSink(self.settings.url,self.settings.project,self.settings.token,capacity=capacity)
+        self._sink=EventSink(self.settings.url,self.settings.project,self.settings.token,capacity=capacity,
+                             request_timeout=request_timeout)
         self._lock=threading.Lock()
         self._skipped=0
 

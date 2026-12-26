@@ -104,6 +104,25 @@ class RecoverAI:
             return await drive(agent,prompt,**kwargs)
         return await run_pydantic(self._sink,resolved,agent,prompt,**kwargs)
 
+    def run_crewai(self, crew, *, build=None, **kwargs):
+        """Observe one supported CrewAI kickoff; unsupported modes pass through."""
+        if not callable(getattr(crew, "kickoff", None)):
+            raise TypeError("An existing CrewAI Crew with kickoff() is required")
+        resolved = identifier(build if build is not None else (self.settings.build or "dev"), "workflow build")
+        if self._sink.closed:
+            self._skip()
+            return crew.kickoff(**kwargs)
+        try:
+            from .crewai_adapter import invoke, supported
+        except ModuleNotFoundError as error:
+            if error.name == "crewai":
+                raise RuntimeError("Install the CrewAI extra in a separate environment: pip install recoverai[crewai]") from None
+            raise
+        if not supported(crew, kwargs):
+            self._skip()
+            return crew.kickoff(**kwargs)
+        return invoke(crew, sink=self._sink, build=resolved, **kwargs)
+
     def adapter_session(self, *, framework="python", version="1", build=None):
         resolved=build if build is not None else (self.settings.build or "dev")
         return adapter_session(self._sink,framework=framework,version=version,build=resolved)

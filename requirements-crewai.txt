@@ -1,0 +1,2 @@
+crewai==1.15.54
+jsonschema[format-nongpl]==4.25.0

@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id);
 let owner="",project="",execution="",cursor=null,epoch=0,projectEpoch=0;
 let projectRows=[],loadedRuns=[],loadingMore=false;
-const frameworkNames={"langgraph":"LangGraph","langchain":"LangChain Core","openai-agents":"OpenAI Agents SDK","pydantic-ai":"Pydantic AI","python":"Python / custom","opentelemetry":"OpenTelemetry"};
+const frameworkNames={"langgraph":"LangGraph","langchain":"LangChain Core","openai-agents":"OpenAI Agents SDK","pydantic-ai":"Pydantic AI","crewai":"CrewAI","python":"Python / custom","opentelemetry":"OpenTelemetry"};
 const frameworkName=value=>Object.hasOwn(frameworkNames,value)?frameworkNames[value]:value||"Unknown";
 const selectedProject=()=>projectRows.find(r=>r.id===project);
 const displayDate=value=>value&&Number.isFinite(Date.parse(value))?new Date(value).toLocaleString():"Not recorded";
@@ -32,6 +32,7 @@ function displayConnection(target,p,row){
    langchain:['python -m pip install -c constraints-ci.txt ".[langchain]"','with RecoverAI() as observer:\n    result = observer.run_langchain(chain, input)'],
    "openai-agents":['python -m pip install -c constraints-ci.txt ".[agents]"','with RecoverAI() as observer:\n    result = await observer.run_agents(agent, prompt)'],
    "pydantic-ai":['python -m pip install -c constraints-ci.txt ".[pydantic]"','with RecoverAI() as observer:\n    result = await observer.run_pydantic(agent, prompt)'],
+   crewai:['python -m pip install ".[crewai]"','with RecoverAI() as observer:\n    result = observer.run_crewai(crew, inputs={})'],
    python:['python -m pip install .','with RecoverAI() as observer:\n    with observer.observe() as trace:\n        with trace.step("retrieve"):\n            result = retrieve()']
  };
  const example=Object.hasOwn(examples,framework)?examples[framework]:null;
@@ -39,6 +40,7 @@ function displayConnection(target,p,row){
    el("pre","RECOVERAI_URL="+location.origin+"\nRECOVERAI_PROJECT_ID="+p+"\nRECOVERAI_INGESTION_TOKEN=<your ingestion token>"),
    el("p","Check the connection:","muted"),
    el("pre","recoverai doctor"+(example?" --framework "+framework:"")));
+ if(framework==="crewai")details.append(el("p","Use a separate CrewAI SDK environment; do not combine with the existing constrained server or other framework profiles. For the local demo set CREWAI_DISABLE_TELEMETRY=true, CREWAI_TRACING_ENABLED=false and OTEL_SDK_DISABLED=true before starting.","muted"));
  if(example)details.append(el("p","From the RecoverAI source checkout, install the integration in your application environment and wrap your existing application:","muted"),
    el("pre",example[0]),el("p","Try a local demo before connecting your own application:","muted"),
    el("pre","recoverai demo --framework "+framework+"\nrecoverai demo --framework "+framework+" --fail"),

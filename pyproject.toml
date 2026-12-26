@@ -35,6 +35,7 @@ langgraph = [
 langchain = ["langchain-core==1.9.6"]
 agents = ["openai-agents==0.30.0"]
 pydantic = ["pydantic-ai-slim==2.84.0"]
+crewai = ["crewai==1.15.54"]
 dev = ["httpx==0.29.0", "httpx2==2.18.1"]
 
 [project.scripts]

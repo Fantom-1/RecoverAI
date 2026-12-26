@@ -40,10 +40,12 @@ def get(settings,path,*,authenticated=False):
 def check(framework="python"):
     result={"configuration":"ok","collector":"not_checked","ingestion":"not_checked",
             "first_event_received":None,"framework":framework,"framework_status":"ok"}
-    packages={"langchain":"langchain-core","langgraph":"langgraph","openai-agents":"openai-agents","pydantic-ai":"pydantic-ai-slim"}
+    packages={"langchain":"langchain-core","langgraph":"langgraph","openai-agents":"openai-agents","pydantic-ai":"pydantic-ai-slim","crewai":"crewai"}
     if framework in packages:
         try:
             result["framework_version"]=version(packages[framework])
+            if framework == "crewai" and result["framework_version"] != "1.15.54":
+                result["framework_status"]="unsupported_version"
         except PackageNotFoundError:
             result["framework_status"]="missing"
     try:
@@ -68,6 +70,9 @@ def check(framework="python"):
             else "Check the collector version and availability.")
         return 1,result
     result["first_event_received"]=body["first_event_received"]
+    if result["framework_status"]=="unsupported_version":
+        result["next_step"]="Install the pinned CrewAI 1.15.54 extra in an isolated environment."
+        return 1,result
     if result["framework_status"]=="missing":
         result["next_step"]="Install the selected framework extra in the application's environment."
         return 1,result

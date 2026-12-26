@@ -186,17 +186,22 @@ class CrewAIAdapter(unittest.TestCase):
         self.assertEqual(calls, [7])
         self.assertEqual(model.calls, 2)
         graph, diagnosis = self.assert_safe(rows)
-        self.assertTrue(graph["complete"], graph)
         self.assertEqual(graph["status"], "completed")
         self.assertCountEqual([n["node_name"] for n in graph["nodes"]],
                               ["task-1", "task-1-agent-1", "task-1-agent-1-tool-1"])
         failures = [e for e in rows if e["kind"] == "node.failed"]
         if reported_failure:
+            # The shared projection treats an unreconciled failed attempt in a
+            # completed run conservatively; this is not a missing callback.
+            self.assertFalse(graph["complete"])
+            self.assertEqual(graph["issues"], ["failed_attempt_in_completed_run"])
             self.assertEqual(len(failures), 1)
             self.assertEqual(failures[0]["error_code"], "TOOL_ERROR")
             self.assertEqual(diagnosis["failure_type"], "TOOL_ERROR")
             self.assertEqual(diagnosis["recommendations"][0]["action"], "STOP")
         else:
+            self.assertTrue(graph["complete"], graph)
+            self.assertEqual(graph["issues"], [])
             self.assertFalse(failures)
 
 

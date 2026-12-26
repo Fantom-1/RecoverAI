@@ -49,6 +49,23 @@ export statistics, and framework-neutral Python observation.
 
 For an optional async OpenAI Agents SDK observation adapter, see the [Agents SDK integration guide](docs/AGENTS_SDK.md). Native replay remains LangGraph-only.
 
+## Try your first observed execution
+
+After configuring the scoped ingestion credential, run these commands with the
+installed optional extra of your choice:
+
+```sh
+recoverai doctor --framework langgraph
+recoverai demo --framework langgraph
+recoverai demo --framework langgraph --fail
+```
+
+The deliberate timeout exits with code 3. Substitute `python`, `openai-agents`
+or `pydantic-ai` for LangGraph, using the matching installation extra.
+The demo requires a local loopback collector and no model key or source checkout.
+Inspect the result in the dashboard; the demo is observation-only and does
+not grant recovery authority. See [onboarding](docs/ONBOARDING.md).
+
 ## Try the recovery proof
 
 Use Python 3.12 or 3.13 in a fresh virtual environment. No model key, hosted service or Docker installation is required.

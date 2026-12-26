@@ -1,4 +1,4 @@
-# Connect an application (RA-15)
+# Connect an application (RA-15 / RA-26)
 
 This guide assumes you have started RecoverAI locally and have an existing LangGraph or Python
 application. See [deployment](DEPLOYMENT.md) if the collector is not running. No model API key is
@@ -50,7 +50,40 @@ The SDK facade allows plain HTTP only on loopback and HTTPS otherwise. It reject
 paths embedded in the URL and does not follow redirects. Loopback collector requests bypass system
 proxies. Do not expose the local collector to the public internet in this alpha.
 
-## 3. Instrument an existing graph
+## 3. First-run demo for your framework (no model key)
+
+Choose the integration you intend to use. Install the matching extra from the
+source checkout, in your application's Python environment. For a downloaded
+candidate wheel, substitute its actual local path for the dot.
+
+| Framework | Install | Doctor and demo framework value |
+| --- | --- | --- |
+| Generic Python | `python -m pip install .` | `python` |
+| LangGraph | `python -m pip install -c constraints-ci.txt ".[langgraph]"` | `langgraph` |
+| OpenAI Agents SDK | `python -m pip install -c constraints-ci.txt ".[agents]"` | `openai-agents` |
+| Pydantic AI | `python -m pip install -c constraints-ci.txt ".[pydantic]"` | `pydantic-ai` |
+
+After setting the project environment variables above, execute:
+
+```sh
+recoverai doctor --framework langgraph
+recoverai demo --framework langgraph
+recoverai demo --framework langgraph --fail
+```
+
+Substitute your framework value in all three commands. The packaged demo works
+outside the source checkout. It first checks the scoped collector connection
+and refuses a non-loopback collector. It runs a deterministic local operation
+or real framework invocation with a local model fixture, not a hosted model
+call. The deliberate timeout is an expected nonzero exit (3). Exit 0 means
+the successful fixture completed and the exporter reported delivery; exit 1
+means connection, runtime or delivery failure; exit 2 means invalid configuration.
+Use `--json` for a machine-readable report. No raw state, prompts, credential or
+exception text is printed by the demo. Delivery counts are not a guarantee of
+complete trace projection; inspect the dashboard for the actual status and gaps.
+A failed demo is observation-only; it does not register or approve a recovery.
+
+## 4. Instrument an existing graph
 
 ```python
 from recoverai import RecoverAI
@@ -108,7 +141,7 @@ session works around async calls, with callbacks joined before context exit. Use
 [bundled integrations and adapter conformance guide](ADAPTERS.md) for reserved framework IDs,
 capability boundaries and extension tests.
 
-## 4. Try a first run and verify
+## 5. Try the legacy source example and verify
 
 From the source checkout, with the environment settings above:
 

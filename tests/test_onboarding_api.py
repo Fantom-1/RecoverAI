@@ -165,7 +165,37 @@ class LiveOnboarding(unittest.TestCase):
                             ids=api.get("/api/executions",params={"project_id":pid}).json()["items"]
                             statuses=[api.get(f"/api/executions/{item}/graph",params={"project_id":pid}).json()["status"] for item in ids]
                             self.assertCountEqual(statuses,["completed","completed","failed"])
+                        # Installed CLI demos exercise each real supported integration.
+                        profiles = {"python": None, "langgraph": "langgraph",
+                                    "openai-agents": "agents", "pydantic-ai": "pydantic_ai"}
+                        for framework, dependency in profiles.items():
+                            if dependency and importlib.util.find_spec(dependency) is None:
+                                continue
+                            for fail, expected in ((False, 0), (True, 3)):
+                                with self.subTest(framework=framework, fail=fail):
+                                    before = set(api.get("/api/executions", params={"project_id":pid}).json()["items"])
+                                    command = [sys.executable, "-m", "recoverai", "demo", "--framework", framework, "--json"]
+                                    if fail:
+                                        command.append("--fail")
+                                    process = subprocess.run(command, capture_output=True, text=True, timeout=45)
+                                    self.assertEqual(process.returncode, expected, process.stdout + process.stderr)
+                                    self.assertNotIn(token["token"], process.stdout + process.stderr)
+                                    report = json.loads(process.stdout)
+                                    self.assertEqual(report["status"], "failed_as_requested" if fail else "completed")
+                                    self.assertGreater(report["delivery"]["delivered"], 0)
+                                    self.assertEqual(report["delivery"]["dropped"], 0)
+                                    after = set(api.get("/api/executions", params={"project_id":pid}).json()["items"])
+                                    self.assertEqual(len(after - before), 1)
+                                    detail = api.get(f"/api/executions/{next(iter(after-before))}/graph",
+                                                     params={"project_id":pid}).json()
+                                    self.assertEqual(detail["status"], "failed" if fail else "completed")
+                                    self.assertFalse(detail["recoverable"])
                         api.delete(f"/api/projects/{pid}/tokens/{token['id']}").raise_for_status()
+                        blocked = subprocess.run([sys.executable, "-m", "recoverai", "demo", "--json"],
+                                                 capture_output=True, text=True, timeout=20)
+                        self.assertEqual(blocked.returncode, 1)
+                        self.assertEqual(json.loads(blocked.stdout)["status"], "not_started")
+                        self.assertNotIn(token["token"], blocked.stdout + blocked.stderr)
                         code,result=check()
                         self.assertEqual((code,result["ingestion"]),(1,"credential_rejected"))
                         self.assertNotIn(token["token"],str(result))

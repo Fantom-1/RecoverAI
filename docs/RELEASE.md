@@ -1,4 +1,4 @@
-# RA-24: beta candidate and release checklist
+# Beta candidate and release checklist (RA-24 / RA-25)
 
 Candidate version: **0.1.0b1**. This version is a local-first engineering
 preview, not a published package or a production service. Build from a clean
@@ -21,6 +21,11 @@ python scripts/verify_distribution.py dist
 Use a separate clean environment and install the resulting wheel by path,
 with constraints and the extras needed by your application. The release CI
 tests the dependency-free SDK and then the server and LangGraph extensions.
+RA-25 also exercises isolated server, LangGraph, OpenAI Agents SDK and Pydantic AI
+extras independently, plus the combined install, on hosted Linux, Windows and
+macOS runners for Python 3.12 and 3.13. Required installed-wheel conformance suites
+must run without skips. This is a runner-specific compatibility check, not a
+claim about every OS version, architecture, or other Python release.
 The source archive includes the examples; they are deliberately excluded
 from the runtime wheel.
 
@@ -31,11 +36,29 @@ from the runtime wheel.
 - Strict dependency audit and recorded dependency licence metadata.
 - Clean wheel installation, source-to-wheel asset comparison, dependency
   consistency, CLI and dashboard/API smoke tests outside the checkout.
+- Six-cell release platform matrix; inspect per-job SHA-256 inventory and
+  platform-verification JSON (commit, runner OS, Python, test counts and isolated
+  profile checks). Preserve the artifacts before expiration; rerun on the
+  exact final source revision.
 - Recorded synthetic native LangGraph failure, human approval simulation,
   preserved A, verified value 21, and duplicate continuation blocked.
 - Versioned diagnosis and recovery evaluation JSON; no live model calls.
 - Inspect artifact hashes, read support boundaries and review candidate
   changelog. Record the commit and successful workflow links.
+
+## RA-25 initial verification checkpoint
+
+The initial engineering checkpoint at `5e6249536ba8fe35d82fd95729280d7c31e57eea`
+passed the six-cell [platform matrix](https://github.com/Fantom-1/RecoverAI/actions/runs/51973030329)
+(30 tests per combination, no skips); the [recovery suite](https://github.com/Fantom-1/RecoverAI/actions/runs/51973030309)
+(125 tests plus 51 PostgreSQL API tests per Python version),
+[strict audit](https://github.com/Fantom-1/RecoverAI/actions/runs/51973030403),
+[deployment](https://github.com/Fantom-1/RecoverAI/actions/runs/51973030429) and
+[distribution](https://github.com/Fantom-1/RecoverAI/actions/runs/51973030408)
+checks also passed. These results precede the stricter no-skip and isolated
+profile gate, so they do not establish the result of that later revision.
+They are engineering evidence, not an independent security assessment or a
+public-release approval.
 
 ## Public release hold
 

@@ -3,6 +3,7 @@ import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 import importlib.util
+from json import JSONDecodeError
 import unittest
 from uuid import uuid4
 
@@ -63,6 +64,38 @@ class Adapters(unittest.TestCase):
         self.assertTrue(project_trace(events)["complete"])
         self.assertEqual(len(project_trace(events)["nodes"]), 3)
         self.assertFalse(any(e["kind"] == "checkpoint.saved" for e in events))
+
+    def test_typed_failure_signals_and_ambiguous_errors(self):
+        # Class-name and message lookalikes must not be interpreted as typed failures.
+        FakeConnectionError = type("ConnectionError", (Exception,), {})
+        wrapped = RuntimeError("PRIVATE timeout")
+        wrapped.__cause__ = TimeoutError("PRIVATE nested cause")
+        cases = [
+            (JSONDecodeError("PRIVATE", "PRIVATE", 0), "INVALID_OUTPUT"),
+            (ConnectionError("PRIVATE"), "EXTERNAL_DEPENDENCY_ERROR"),
+            (ConnectionResetError("PRIVATE"), "EXTERNAL_DEPENDENCY_ERROR"),
+            (TimeoutError("PRIVATE"), "TIMEOUT"),
+            (ValueError("PRIVATE JSONDecodeError"), "UNKNOWN"),
+            (OSError("PRIVATE unavailable"), "UNKNOWN"),
+            (FakeConnectionError("PRIVATE"), "UNKNOWN"),
+            (wrapped, "UNKNOWN"),
+        ]
+        for error, expected in cases:
+            with self.subTest(expected=expected, exception=type(error)):
+                with self.capture() as (sink, events):
+                    with self.assertRaises(type(error)) as raised:
+                        with adapter_session(sink) as run:
+                            with run.step("work"):
+                                raise error
+                self.assertIs(raised.exception, error)
+                result = diagnose(events)
+                self.assertEqual(result["failure_type"], expected)
+                self.assertTrue(result["trace_complete"])
+                self.assertFalse(result["native_review_candidate"])
+                self.assertFalse(result["recovery_allowed"])
+                self.assertTrue(result["evidence"])
+                self.assertNotIn("PRIVATE", str(events))
+                self.assertTrue(all(not a["execution_authorized"] for a in result["recommendations"]))
 
     def test_callback_gap_and_unfinished_attempt(self):
         with self.capture() as (sink, events):

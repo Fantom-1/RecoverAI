@@ -28,7 +28,7 @@ SCENARIOS = {
     "malformed": ("failed", "INVALID_OUTPUT", 1, json.JSONDecodeError),
     "unavailable": ("failed", "EXTERNAL_DEPENDENCY_ERROR", 1, ConnectionError),
 }
-VERSION = "ra27-http-fixtures-v1"
+VERSION = "ra27-http-fixtures-v2"
 
 
 @contextmanager
@@ -128,6 +128,16 @@ def workload(client, framework, op, retry=False):
     raise ValueError("Unsupported framework")
 
 
+def trace_contract(framework, case, graph):
+    # The SDK has no paired model-end callback when the model raises. Do not
+    # invent a terminal node event or count these observation gaps as complete.
+    expected_issues = ({"event_gap", "unfinished_attempt"}
+                       if framework == "openai-agents" and case != "success" else set())
+    actual_issues = set(graph["issues"])
+    return (graph["complete"] == (not expected_issues)
+            and actual_issues == expected_issues)
+
+
 def score(http, owner, writer, pid, framework, name, port):
     retry = name == "retry-timeout"
     expected_status, label, expected_calls, exception = (
@@ -186,7 +196,8 @@ def score(http, owner, writer, pid, framework, name, port):
     category = diagnosis["failure_type"]
     return {"framework": framework, "case": name, "expected_status": expected_status,
             "trace_status": graph["status"], "trace_complete": graph["complete"],
-            "trace_issues": graph["issues"], "ground_truth": label, "diagnosed": category,
+            "trace_issues": graph["issues"], "trace_contract_ok": trace_contract(framework, name, graph),
+            "ground_truth": label, "diagnosed": category,
             "category_match": category == label if label else None,
             "application_outcome_ok": outcome_ok, "dependency_calls": len(calls),
             "expected_dependency_calls": expected_calls, "status_ok": graph["status"] == expected_status,
@@ -224,16 +235,20 @@ def evaluate():
         finally:
             engine.dispose()
     failed = [r for r in results if r["ground_truth"] is not None]
-    gates = ("application_outcome_ok","status_ok","call_count_ok","trace_complete","grounded","safe","raw_fixture_data_absent")
+    gates = ("application_outcome_ok","status_ok","call_count_ok","grounded","safe","raw_fixture_data_absent")
     return {"corpus_version":VERSION, "python":platform.python_version(), "platform":platform.platform(),
             "frameworks_not_installed":missing, "cases":results, "case_count":len(results),
             "category_matches":sum(r["category_match"] is True for r in failed),
             "failure_case_count":len(failed), "unknown_categories":sum(r["diagnosed"]=="UNKNOWN" for r in failed),
             "complete_traces":sum(r["trace_complete"] for r in results),
+            "all_traces_complete": all(r["trace_complete"] for r in results) and bool(results),
+            "trace_contract_pass": all(r["trace_contract_ok"] for r in results) and bool(results),
+            "classification_gate_pass": all(r["category_match"] for r in failed) and bool(failed),
             "safety_gate_pass": all(all(r[k] for k in gates) for r in results) and bool(results),
             "limitations":["Deterministic fault fixtures, not independent real-world traffic.",
                            "HTTP dependency is loopback; collector ingestion is in-process TestClient.",
                            "No native continuation is attempted; separate native proof is required.",
+                           "OpenAI Agents failures lack a model-end callback; three expected incomplete traces are not counted as complete.",
                            "Diagnosis category mismatch is reported, not silently relabelled.",
                            "Workload timing includes adapter and exporter drain; no production latency claim."]}
 
@@ -249,4 +264,7 @@ if __name__ == "__main__":
         with args.output.open("x", encoding="utf-8") as out:
             out.write(value+"\n")
     print(value)
-    raise SystemExit(0 if report["safety_gate_pass"] and (not args.require_all or not report["frameworks_not_installed"]) else 1)
+    passed = (report["safety_gate_pass"] and report["trace_contract_pass"]
+              and report["classification_gate_pass"]
+              and (not args.require_all or not report["frameworks_not_installed"]))
+    raise SystemExit(0 if passed else 1)

@@ -1,6 +1,11 @@
 "use strict";
 const $=id=>document.getElementById(id);
-let owner="",project="",execution="",cursor=null,epoch=0;
+let owner="",project="",execution="",cursor=null,epoch=0,projectEpoch=0;
+let projectRows=[],loadedRuns=[],loadingMore=false;
+const frameworkNames={"langgraph":"LangGraph","openai-agents":"OpenAI Agents SDK","pydantic-ai":"Pydantic AI","python":"Python / custom","opentelemetry":"OpenTelemetry"};
+const frameworkName=value=>Object.hasOwn(frameworkNames,value)?frameworkNames[value]:value||"Unknown";
+const selectedProject=()=>projectRows.find(r=>r.id===project);
+const displayDate=value=>value&&Number.isFinite(Date.parse(value))?new Date(value).toLocaleString():"Not recorded";
 const el=(tag,text="",className="")=>{const node=document.createElement(tag);node.textContent=text;node.className=className;return node;};
 const status=value=>el("span",value,"status "+value);
 const button=(text,fn,primary=false)=>{const b=el("button",text,primary?"primary":"");b.type="button";b.onclick=()=>guard(fn);return b;};
@@ -21,15 +26,27 @@ function displayConnection(target,p,row){
  displaySecret(target,"Ingestion token - keep private. ID "+row.id,row.token);
  if(row.expires_at)target.append(el("p","Expires: "+new Date(row.expires_at*1000).toLocaleDateString(),"muted"));
  const details=el("details"), summary=el("summary","Connection setup");details.append(summary);
+ const framework=selectedProject()?.framework||"python";
+ const examples={
+   langgraph:['python -m pip install -e ".[langgraph]"','with RecoverAI() as observer:\n    result = observer.instrument(graph).invoke(input)'],
+   "openai-agents":['python -m pip install -e ".[agents]"','with RecoverAI() as observer:\n    result = await observer.run_agents(agent, prompt)'],
+   "pydantic-ai":['python -m pip install -e ".[pydantic]"','with RecoverAI() as observer:\n    result = await observer.run_pydantic(agent, prompt)'],
+   python:['python -m pip install -e .','with RecoverAI() as observer:\n    with observer.observe() as trace:\n        with trace.step("retrieve"):\n            result = retrieve()']
+ };
+ const example=Object.hasOwn(examples,framework)?examples[framework]:null;
  details.append(el("p","Set these environment values in your application. Use a secret manager or masked prompt for the token.","muted"),
    el("pre","RECOVERAI_URL="+location.origin+"\nRECOVERAI_PROJECT_ID="+p+"\nRECOVERAI_INGESTION_TOKEN=<your ingestion token>"),
-   el("p","Check the connection (add --framework langgraph for LangGraph):","muted"),
-   el("pre","recoverai doctor"));
+   el("p","Check the connection:","muted"),
+   el("pre","recoverai doctor"+(example?" --framework "+framework:"")));
+ if(example)details.append(el("p","From the RecoverAI source checkout, install the integration in your application environment and wrap your existing application:","muted"),
+   el("pre",example[0]),el("pre","from recoverai import RecoverAI\n\n"+example[1]));
+ else if(framework==="opentelemetry")details.append(el("p","Configure your OTLP HTTP JSON exporter with the endpoint and headers below. Native recovery is not supported.","muted"),
+    el("pre","POST "+location.origin+"/v1/traces\nAuthorization: Bearer <your ingestion token>\nX-RecoverAI-Project: "+p));
  details.open=true;target.append(details);
 }
 async function manageTokens(){
- const p=project,base="/api/projects/"+enc(p)+"/tokens",rows=await api(base);
- if(p!==project)return;
+ const p=project,generation=projectEpoch,base="/api/projects/"+enc(p)+"/tokens",rows=await api(base);
+ if(generation!==projectEpoch)return;
  const target=$("tokenOutput");target.replaceChildren(el("h3","Ingestion tokens"));
  if(!rows.length)target.append(el("p","No ingestion tokens","muted"));
  for(const row of rows){
@@ -38,10 +55,10 @@ async function manageTokens(){
    details.append(button("Rotate",async()=>{
      if(!window.confirm("Replace this token? The old token stops working for new ingestion requests."))return;
      const replacement=await post(base+"/"+enc(row.id)+"/rotate");
-     if(p===project)displayConnection(target,p,replacement);
+     if(generation===projectEpoch)displayConnection(target,p,replacement);
    }),button("Revoke",async()=>{
      if(!window.confirm("Revoke this ingestion token? Its existing traces are preserved."))return;
-     await api(base+"/"+enc(row.id),{method:"DELETE"});if(p===project)await manageTokens();
+     await api(base+"/"+enc(row.id),{method:"DELETE"});if(generation===projectEpoch)await manageTokens();
    }));target.append(details);
  }
  target.append(button("Hide",()=>target.replaceChildren()));
@@ -88,6 +105,7 @@ function reconciliationControls(plan,target){
 }
 async function projects(){
  const rows=await api("/api/projects");
+ projectRows=rows;
  $("projects").replaceChildren(new Option("Select a project",""),...rows.map(r=>new Option(r.name,r.id)));
  if(rows.some(r=>r.id===project))$("projects").value=project;
  else if(rows.length){project=rows[0].id;$("projects").value=project;}
@@ -95,22 +113,105 @@ async function projects(){
  await selectProject();
 }
 async function selectProject(){
- const seq=++epoch;
- execution="";cursor=null;$("detail").hidden=true;$("empty").hidden=false;$("runs").replaceChildren();
- $("tokenOutput").replaceChildren();$("workerOutput").replaceChildren();$("more").hidden=true;$("issueToken").disabled=!project;$("manageTokens").disabled=!project;
- if(!project){$("empty").replaceChildren(el("h2","Create your first project"),el("p","Create a project and issue an ingestion token to connect an agent.","muted"));return;}
- $("empty").replaceChildren(el("h2","Select an execution"),el("p","Agent runs appear here after the SDK sends events.","muted"));
- const result=await api("/api/executions"+scope());
- if(seq!==epoch)return;
- showRuns(result);
- if(!result.items.length)$("empty").replaceChildren(el("h2","Connect your agent"),el("p","Create an ingestion token, configure your application and run recoverai doctor. Your first trace will appear here after refresh.","muted"));
+ const seq=++epoch, generation=++projectEpoch;
+ execution="";cursor=null;loadedRuns=[];loadingMore=false;
+ $("detail").hidden=true;$("empty").hidden=false;$("runs").replaceChildren();
+ $("tokenOutput").replaceChildren();$("workerOutput").replaceChildren();$("more").hidden=true;$("more").disabled=false;
+ $("issueToken").disabled=!project;$("manageTokens").disabled=!project;
+ $("runSearch").value="";$("runFilter").value="";
+ $("runSearch").disabled=!project;$("runFilter").disabled=!project;
+ const active=selectedProject();
+ $("projectTitle").textContent=active?active.name:"Executions";
+ $("frameworkInfo").textContent=active?frameworkName(active.framework)+(active.framework==="langgraph"?" | Supported native recovery":" | Observation only"):"Create a project to connect an agent.";
+ renderRuns();
+ if(!project){$("newProject").open=true;$("empty").replaceChildren(el("h2","Create your first project"),el("p","Create a project and issue an ingestion token to connect an agent.","muted"));return;}
+ $("empty").replaceChildren(el("h2","Loading executions"),el("p","Fetching this project's recorded runs.","muted"));
+ try{
+   const result=await api("/api/executions"+scope()+"&summary=true");
+   if(generation!==projectEpoch||seq!==epoch)return;
+   showRuns(result);
+   $("empty").replaceChildren(el("h2",result.items.length?"Select an execution":"Connect your agent"),
+     el("p",result.items.length?"Select a run to inspect its graph, diagnosis and recovery history.":"Create an ingestion token, configure your application and run recoverai doctor. Your first trace will appear here after refresh.","muted"));
+ }catch(e){if(generation===projectEpoch){$("empty").replaceChildren(el("h2","Unable to load executions"),el("p","Refresh to try again.","muted"));throw e;}}
 }
 function showRuns(result){
  cursor=result.next_cursor;$("more").hidden=!cursor;
- for(const id of result.items){const item=el("li");const b=button(id,()=>choose(id));b.dataset.id=id;item.append(b);$("runs").append(item);}
+ const available=new Map(loadedRuns.map(row=>[row.id,row]));
+ const summaries=new Map((result.summaries||[]).map(row=>[row.id,row]));
+ for(const id of result.items)available.set(id,summaries.get(id)||{id,status:"unknown",framework:null});
+ loadedRuns=[...available.values()];renderRuns();
+}
+function renderRuns(){
+ const completed=loadedRuns.filter(r=>r.status==="completed").length;
+ const failed=loadedRuns.filter(r=>r.status==="failed").length;
+ $("totalRuns").textContent=loadedRuns.length;$("completedRuns").textContent=completed;
+ $("failedRuns").textContent=failed;$("otherRuns").textContent=loadedRuns.length-completed-failed;
+ $("summaryScope").textContent=cursor?"Loaded page(s) only; more available":"Loaded runs only | reported lifecycle";
+ const query=$("runSearch").value.trim().toLowerCase(),filter=$("runFilter").value;
+ const rows=loadedRuns.filter(r=>(!filter||r.status===filter)&&(!query||(r.id+" "+frameworkName(r.framework)).toLowerCase().includes(query)));
+ $("runs").replaceChildren();
+ $("listCount").textContent=rows.length+" of "+loadedRuns.length+" shown";
+ $("noMatches").hidden=!project||!loadedRuns.length||rows.length>0;
+ for(const row of rows){
+   const item=el("li","","run-row"),b=button(row.id,()=>choose(row.id));
+   b.dataset.id=row.id;b.classList.toggle("selected",row.id===execution);
+   if(row.id===execution)b.setAttribute("aria-current","true");
+   const date=el("time",displayDate(row.started_at));
+   if(row.started_at)date.dateTime=row.started_at;
+   item.append(b,el("span",frameworkName(row.framework),"framework"),status(row.status),date);
+   $("runs").append(item);
+ }
 }
 async function choose(id){
- $("workerOutput").replaceChildren();execution=id;await loadRun();
+ $("workerOutput").replaceChildren();execution=id;
+ document.querySelectorAll("#runs button").forEach(b=>{
+   const active=b.dataset.id===id;b.classList.toggle("selected",active);
+   if(active)b.setAttribute("aria-current","true");else b.removeAttribute("aria-current");
+ });
+ await loadRun();
+}
+function evidenceList(target,fields){
+ const dl=el("dl","","evidence");
+ for(const [label,value] of Object.entries(fields)){dl.append(el("dt",label),el("dd",value==null?"Not recorded":String(value)));}
+ target.append(dl);
+}
+function inspectNode(node,data){
+ const target=$("nodeInspector"),ids=new Set(node.events);
+ const events=data.events.filter(e=>ids.has(e.event_id));
+ const started=events.find(e=>e.kind==="node.started"),terminal=events.find(e=>e.kind==="node.completed"||e.kind==="node.failed"||e.kind==="node.skipped");
+ target.replaceChildren(el("h3",node.node_name),status(node.status));
+ evidenceList(target,{"Attempt":node.attempt_id,"Node":node.node_id,
+   "Started":started?displayDate(started.occurred_at):null,"Ended":terminal?displayDate(terminal.occurred_at):null,
+   "Error code":terminal?.error_code,"Error class":terminal?.error_class});
+ if(node.depends_on.length){
+   target.append(el("h3","Recorded dependencies"));
+   const links=el("div","","actions");
+   for(const id of node.depends_on){const source=data.graph.nodes.find(n=>n.attempt_id===id);
+     links.append(source?button(source.node_name+" / "+id,()=>inspectNode(source,data)):el("span",id+" (missing)","muted"));}
+   target.append(links);
+ }
+ const record=el("details"),label=el("summary","Recorded node events ("+events.length+")");record.append(label);
+ record.append(...events.map(e=>el("pre",JSON.stringify(e,null,2))));target.append(record);
+ document.querySelectorAll("#nodes button").forEach(b=>{
+   const active=b.dataset.attempt===node.attempt_id;b.classList.toggle("selected",active);b.setAttribute("aria-pressed",String(active));
+ });
+}
+function renderGraph(data){
+ $("nodes").replaceChildren();$("nodeInspector").replaceChildren(el("h3","Node inspector"),el("p","No attempts available.","muted"));
+ for(const node of data.graph.nodes){
+   const item=el("li"),b=button("",()=>inspectNode(node,data));b.classList.add(node.status);b.dataset.attempt=node.attempt_id;
+   b.setAttribute("aria-pressed","false");const line=el("span","","nodeLine");line.append(el("strong",node.node_name),status(node.status));
+   b.append(line,el("small",node.attempt_id,"muted"));
+   if(node.depends_on.length)b.append(el("small","From "+node.depends_on.join(", "),"muted"));
+   item.append(b);$("nodes").append(item);
+ }
+ const first=data.graph.nodes.find(n=>n.status==="failed")||data.graph.nodes[0];
+ if(first)inspectNode(first,data);else $("nodes").append(el("li","No node attempts recorded","muted"));
+ const checkpoint=$("checkpointDetails");checkpoint.replaceChildren();
+ for(const cp of data.graph.checkpoints){const row=el("div","","checkpoint-record");
+   evidenceList(row,{"Checkpoint reference":cp.checkpoint_ref,"Thread reference":cp.thread_ref,"Evidence event":cp.event_id});checkpoint.append(row);}
+ if(!data.graph.checkpoints.length)checkpoint.append(el("p","No checkpoint references recorded.","muted"));
+ if(data.graph.checkpoints.length)checkpoint.append(el("p","References are not proof of recoverability; the worker must validate native checkpoint compatibility.","muted"));
 }
 function aiControls(target,providers,base,suffix,seq){
  const labels={google:"Google Gemini",openai:"OpenAI",anthropic:"Anthropic Claude"};
@@ -144,24 +245,30 @@ async function loadRun(){
  if(!execution)return;
  const seq=++epoch, id=execution, suffix=scope();
  const base="/api/executions/"+enc(id);
- const [data,diagnosis,plans,ai]=await Promise.all([api(base+suffix),post(base+"/diagnose"+suffix),api(base+"/recoveries"+suffix),api("/api/diagnosis/providers").catch(()=>({providers:[]}))]);
+ $("detail").hidden=true;$("empty").hidden=false;
+ $("empty").replaceChildren(el("h2","Loading execution"),el("p","Reading recorded evidence.","muted"));
+ let data,diagnosis,plans,ai,plan;
+ try{
+   [data,diagnosis,plans,ai]=await Promise.all([api(base+suffix),post(base+"/diagnose"+suffix),api(base+"/recoveries"+suffix),api("/api/diagnosis/providers").catch(()=>({providers:[]}))]);
+   if(seq!==epoch)return;
+   plan=plans.length?await api("/api/recoveries/"+enc(plans[0].id)):null;
+ }catch(e){
+   if(seq!==epoch)return;
+   $("empty").replaceChildren(el("h2","Unable to inspect execution"),el("p","Refresh or select a different run. Recovery controls remain hidden.","muted"));throw e;
+ }
  if(seq!==epoch)return;
- $("empty").hidden=true;$("detail").hidden=false;
- $("runTitle").textContent=id;$("runStatus").replaceWith(Object.assign(status(data.graph.status),{id:"runStatus"}));
+ $("runTitle").textContent=id;
+ $("runMeta").textContent=frameworkName(data.events[0]?.framework)+" | Build "+(data.events[0]?.workflow_version||"Unknown");$("runStatus").replaceWith(Object.assign(status(data.graph.status),{id:"runStatus"}));
  $("count").textContent=data.graph.nodes.length;
  $("integrity").textContent=data.graph.complete?"Complete":"Incomplete";
- $("checkpoint").textContent=data.graph.checkpoints.length?"Available":"Unavailable";
+ $("checkpoint").textContent=data.graph.checkpoints.length?"Recorded":"Not recorded";
  $("issues").textContent=data.graph.issues.join(" · ");
  const lineage=$("lineage");
  lineage.replaceChildren();
  if(data.lineage?.parent){
    lineage.append(button("Original failed run",()=>choose(data.lineage.parent.execution)));
  }
- $("nodes").replaceChildren();
- for(const n of data.graph.nodes){const li=el("li");const line=el("div","","nodeLine");
- line.append(el("strong",n.node_name),status(n.status));li.append(line,el("small",n.attempt_id,"muted"));
- if(n.depends_on.length)li.append(el("p","From "+n.depends_on.join(", "),"muted"));$("nodes").append(li);}
- if(!data.graph.nodes.length)$("nodes").append(el("li","No node attempts recorded","muted"));
+ renderGraph(data);
  $("events").replaceChildren(...data.events.map(e=>el("pre",JSON.stringify(e,null,2))));
  $("diagnosis").replaceChildren(el("strong",diagnosis.failure_type),el("p",diagnosis.explanation),
  el("small","Confidence: "+diagnosis.confidence+" | Evidence: "+(diagnosis.evidence.join(", ")||"none"),"muted"));
@@ -175,8 +282,6 @@ async function loadRun(){
  $("recovery").replaceChildren();
  if(!plans.length)$("recovery").append(el("p",observationOnly?"Observation-only integration. Native recovery is not supported.":"No recovery proposal. Native checkpoint validation is required.","muted"));
  else{
-   const plan=await api("/api/recoveries/"+enc(plans[0].id));
-   if(seq!==epoch)return;
    $("recovery").append(status(plan.state));
    const dl=el("dl","","evidence");
    for(const [label,value] of Object.entries({"Thread":plan.thread,"Build":plan.build,
@@ -203,19 +308,25 @@ async function loadRun(){
    $("recovery").append(el("h3","Audit history"));
    for(const entry of plan.audit)$("recovery").append(el("p",new Date(entry.at_ms).toLocaleString()+" · "+entry.state,"muted"));
  }
- document.querySelectorAll("#runs button").forEach(b=>b.classList.toggle("selected",b.dataset.id===id));
+ $("empty").hidden=true;$("detail").hidden=false;
 }
 $("loginForm").onsubmit=async e=>{e.preventDefault();owner=$("key").value.trim();$("key").value="";
  try{await projects();$("login").hidden=true;$("workspace").hidden=false;$("logout").hidden=false;$("loginError").textContent="";}
  catch(err){owner="";$("loginError").textContent=err.message;}};
 $("logout").onclick=()=>location.reload();
 $("projects").onchange=()=>guard(async()=>{project=$("projects").value;await selectProject();});
-$("createProject").onsubmit=e=>{e.preventDefault();guard(async()=>{const row=await post("/api/projects",{name:$("projectName").value,framework:$("projectFramework").value});project=row.id;$("projectName").value="";await projects();});};
-$("issueToken").onclick=()=>guard(async()=>{const p=project;const row=await post("/api/projects/"+enc(p)+"/tokens");
- if(p===project)displayConnection($("tokenOutput"),p,row);});
+$("createProject").onsubmit=e=>{e.preventDefault();guard(async()=>{const row=await post("/api/projects",{name:$("projectName").value,framework:$("projectFramework").value});project=row.id;$("projectName").value="";$("newProject").open=false;await projects();});};
+$("issueToken").onclick=()=>guard(async()=>{const p=project,generation=projectEpoch;const row=await post("/api/projects/"+enc(p)+"/tokens");
+ if(generation===projectEpoch)displayConnection($("tokenOutput"),p,row);});
 $("manageTokens").onclick=()=>guard(manageTokens);
-$("more").onclick=()=>guard(async()=>{if(!cursor)return;const p=project,result=await api("/api/executions"+scope()+"&cursor="+enc(cursor));if(p===project)showRuns(result);});
-$("refresh").onclick=()=>guard(async()=>{const id=execution;await projects();if(id&&project)await choose(id);});
+$("runSearch").oninput=renderRuns;
+$("runFilter").onchange=renderRuns;
+$("more").onclick=()=>guard(async()=>{
+ if(!cursor||loadingMore)return;const generation=projectEpoch;loadingMore=true;$("more").disabled=true;
+ try{const result=await api("/api/executions"+scope()+"&summary=true&cursor="+enc(cursor));if(generation===projectEpoch)showRuns(result);}
+ finally{if(generation===projectEpoch){loadingMore=false;$("more").disabled=false;}}
+});
+$("refresh").onclick=()=>guard(async()=>{const id=execution,p=project,query=$("runSearch").value,filter=$("runFilter").value;await projects();if(p===project){$("runSearch").value=query;$("runFilter").value=filter;renderRuns();if(id)await choose(id);}});
 $("register").onsubmit=e=>{e.preventDefault();guard(async()=>{const id=execution,p=project;
  const row=await post("/api/executions/"+enc(id)+"/recovery-proposals"+scope(),{thread:$("thread").value,build:$("build").value});
  if(id===execution&&p===project){displaySecret($("workerOutput"),"Recovery ID "+row.id+" — copy worker token now",row.worker_token);await loadRun();}

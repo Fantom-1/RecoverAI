@@ -11,7 +11,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, ConfigDict, StrictBool
 from typing import Literal
-from sqlalchemy import delete, insert, select, union, update
+from sqlalchemy import case, delete, func, insert, select, union, update
 
 from . import storage as s
 from .projection import project_trace
@@ -170,14 +170,51 @@ def create_app(engine, *, rate_limit=None, rate_window=60, ai_assistant=None):
 
     @app.get("/api/executions")
     def executions(project_id: str, cursor: str = "", limit: int = Query(25, ge=1, le=100),
-                   oid=Depends(owner)):
+                   summary: bool = False, oid=Depends(owner)):
         with engine.connect() as db:
             project(db, project_id, oid)
             combined = union(select(s.events.c.execution).where(s.events.c.project==project_id),
                              select(s.otel_spans.c.execution).where(s.otel_spans.c.project==project_id)).subquery()
             ids = list(db.execute(select(combined.c.execution).where(combined.c.execution>cursor)
                        .order_by(combined.c.execution).limit(limit+1)).scalars())
-        return {"items": ids[:limit], "next_cursor": ids[limit-1] if len(ids) > limit else None}
+            # Summary is opt-in and limited to the returned page. It describes reported
+            # lifecycle only; the full graph remains the authority for trace integrity.
+            summaries = []
+            if summary and ids:
+                page = ids[:limit]
+                e = s.events.c
+                kind = e.payload["kind"].as_string()
+                terminal = kind.in_(["run.completed", "run.failed", "run.interrupted"])
+                started = kind == "run.started"
+                native = db.execute(select(e.execution,
+                    func.count().label("event_count"),
+                    func.sum(case((started, 1), else_=0)).label("starts"),
+                    func.sum(case((terminal, 1), else_=0)).label("terminals"),
+                    func.max(case((terminal, kind), else_=None)).label("terminal_kind"),
+                    func.min(e.payload["framework"].as_string()).label("framework"),
+                    func.max(e.payload["framework"].as_string()).label("last_framework"),
+                    func.min(case((started, e.payload["occurred_at"].as_string()), else_=None)).label("started_at")
+                ).where(e.project == project_id, e.execution.in_(page)).group_by(e.execution)).mappings()
+                observed = {}
+                for row in native:
+                    status = ("unknown" if row["starts"] != 1 or row["terminals"] > 1 or
+                              row["framework"] != row["last_framework"] else
+                              "running" if not row["terminals"] else row["terminal_kind"].split(".")[1])
+                    observed[row["execution"]] = {"id": row["execution"], "status": status,
+                        "framework": row["framework"] if row["framework"] == row["last_framework"] else None,
+                        "started_at": row["started_at"], "event_count": row["event_count"]}
+                spans = s.otel_spans.c
+                for eid, count in db.execute(select(spans.execution, func.count())
+                    .where(spans.project == project_id, spans.execution.in_(page)).group_by(spans.execution)):
+                    # An OTLP span batch is not a verified run-terminal marker.
+                    observed[eid] = {"id": eid, "status": "observed", "framework": "opentelemetry",
+                                     "started_at": None, "span_count": count}
+                summaries = [observed.get(eid, {"id": eid, "status": "unknown",
+                    "framework": None, "started_at": None}) for eid in page]
+        result = {"items": ids[:limit], "next_cursor": ids[limit-1] if len(ids) > limit else None}
+        if summary:
+            result["summaries"] = summaries
+        return result
 
     def trace(pid, eid, oid):
         with engine.connect() as db:

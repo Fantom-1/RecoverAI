@@ -72,6 +72,38 @@ class TraceAPI(unittest.TestCase):
                                           headers=self.owner).status_code,204)
         self.assertEqual(self.post(event).status_code,403)
 
+    def test_execution_summary_is_scoped_and_paginated(self):
+        def add(eid, sequence, kind, **fields):
+            row=self.event(sequence,kind,**fields) | {"execution_id":eid,"event_id":eid+str(sequence)}
+            self.assertEqual(self.post(row).status_code,201)
+        add("a-failed",0,"run.started")
+        add("a-failed",1,"run.failed",error_code="TIMEOUT",error_class="TimeoutError")
+        add("b-running",0,"run.started")
+        add("c-conflict",0,"run.started")
+        add("c-conflict",1,"run.completed")
+        add("c-conflict",2,"run.failed",error_code="TIMEOUT",error_class="TimeoutError")
+        add("d-completed",0,"run.started")
+        add("d-completed",1,"run.completed")
+        add("e-interrupted",0,"run.started")
+        add("e-interrupted",1,"run.interrupted")
+        route="/api/executions"
+        params={"project_id":self.pid,"limit":2}
+        legacy=self.client.get(route,headers=self.owner,params=params).json()
+        self.assertEqual(legacy,{"items":["a-failed","b-running"],"next_cursor":"b-running"})
+        params["summary"]=True
+        first=self.client.get(route,headers=self.owner,params=params).json()
+        self.assertEqual(first["items"],legacy["items"])
+        self.assertEqual(first["summaries"],[
+            {"id":"a-failed","status":"failed","framework":"langgraph","started_at":"2026-12-23T10:15:00Z","event_count":2},
+            {"id":"b-running","status":"running","framework":"langgraph","started_at":"2026-12-23T10:15:00Z","event_count":1}])
+        second=self.client.get(route,headers=self.owner,params=params|{"cursor":first["next_cursor"]}).json()
+        self.assertEqual([r["status"] for r in second["summaries"]],["unknown","completed"])
+        last=self.client.get(route,headers=self.owner,params=params|{"cursor":second["next_cursor"]}).json()
+        self.assertEqual([r["status"] for r in last["summaries"]],["interrupted"])
+        self.assertIsNone(last["next_cursor"])
+        self.assertEqual(self.client.get(route,headers=self.other,params=params).status_code,404)
+        self.assertEqual(self.client.get(route,headers=self.writer,params=params).status_code,403)
+
     def test_ingestion_connection_check(self):
         def status(headers,project=self.pid):
             return self.client.get("/api/ingestion/status",headers=headers,params={"project_id":project})

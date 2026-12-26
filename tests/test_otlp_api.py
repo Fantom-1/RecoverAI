@@ -80,6 +80,15 @@ class OtlpAPI(unittest.TestCase):
         self.assertEqual(self.http.post("/api/executions/"+self.eid+"/recovery-proposals",
              headers=self.owner,params={"project_id":self.pid},json={"thread":"t","build":"observation"}).status_code,409)
 
+    def test_execution_summary_keeps_otlp_observation_only(self):
+        self.assertEqual(self.post(self.span("11"*8,code=2)).status_code,200)
+        result=self.http.get("/api/executions",headers=self.owner,
+            params={"project_id":self.pid,"summary":True}).json()
+        self.assertEqual(result["items"],[self.eid])
+        self.assertEqual(result["summaries"],[{"id":self.eid,"status":"observed",
+            "framework":"opentelemetry","started_at":None,"span_count":1}])
+        self.assertIsNone(result["next_cursor"])
+
     def test_atomic_conflict(self):
         a=self.span("11"*8)
         self.assertEqual(self.post(a).status_code,200)

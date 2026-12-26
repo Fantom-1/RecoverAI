@@ -1,0 +1,125 @@
+name: Release platform verification
+on: [push, pull_request]
+permissions:
+  contents: read
+env:
+  LANGSMITH_TRACING: 'false'
+  LANGCHAIN_TRACING_V2: 'false'
+  OTEL_SDK_DISABLED: 'true'
+  OPENAI_AGENTS_DISABLE_TRACING: '1'
+jobs:
+  clean-install:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Build and verify source-to-wheel distribution
+        shell: python
+        run: |
+          import subprocess, sys
+          from pathlib import Path
+          def run(*args):
+              subprocess.run([sys.executable, *args], check=True)
+          run("-m", "pip", "install", "setuptools==80.9.0", "wheel==0.45.1")
+          run("-c", "from setuptools.build_meta import build_sdist; build_sdist('dist')")
+          source, = Path("dist").glob("recoverai-*.tar.gz")
+          run("-m", "pip", "wheel", "--no-deps", "--no-build-isolation", str(source), "-w", "dist")
+          with Path("dist/SHA256.json").open("w", encoding="utf-8") as out:
+              subprocess.run([sys.executable, "scripts/verify_distribution.py", "dist"], stdout=out, check=True)
+      - name: Fresh wheel install, framework conformance and native recovery
+        shell: python
+        run: |
+          import json, os, shutil, subprocess, sys, tarfile, tempfile, venv
+          from pathlib import Path
+          root = Path.cwd()
+          wheel, = (root / "dist").glob("recoverai-*.whl")
+          source, = (root / "dist").glob("recoverai-*.tar.gz")
+          inventory = json.loads((root / "dist/SHA256.json").read_text(encoding="utf-8"))
+          with tempfile.TemporaryDirectory(prefix="ra25-") as tmp:
+              work = Path(tmp)
+              env = work / "venv"
+              venv.EnvBuilder(with_pip=True).create(env)
+              py = env / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+              cli = env / ("Scripts/recoverai.exe" if os.name == "nt" else "bin/recoverai")
+              clean_env = dict(os.environ)
+              clean_env.pop("PYTHONPATH", None)
+              clean_env.pop("PYTHONHOME", None)
+              clean_env["PYTHONNOUSERSITE"] = "1"
+              def run(*args):
+                  subprocess.run([str(py), *args], cwd=work, env=clean_env, check=True)
+              run("-m", "pip", "install", "--no-deps", str(wheel))
+              run("-I", "-c", "from recoverai import RecoverAI; from importlib.metadata import version, requires; import sys; assert version('recoverai') == sys.argv[1]; assert all('extra ==' in x for x in (requires('recoverai') or []))", inventory["version"])
+              subprocess.run([str(cli), "--help"], cwd=work, env=clean_env, check=True)
+              run("-m", "pip", "install", "-c", str(root / "constraints-ci.txt"), str(wheel) + "[server,langgraph,agents,pydantic,dev]")
+              run("-m", "pip", "check")
+              run("-I", "-c", "from langgraph.checkpoint.sqlite import SqliteSaver; from agents import Runner; from pydantic_ai import Agent; from recoverai.api import create_app; from recoverai.storage import make_engine,migrate; from fastapi.testclient import TestClient; e=make_engine('sqlite:///candidate.db'); migrate(e); c=TestClient(create_app(e)); assert c.get('/').status_code==200; assert c.get('/health').status_code==200; c.close(); e.dispose()")
+              extracted = work / "source"
+              with tarfile.open(source, "r:gz") as archive:
+                  archive.extractall(extracted, filter="data")
+              extracted_root, = extracted.iterdir()
+              # Copy only test and example modules, not the recoverai source tree.
+              # This ensures all conformance imports resolve to the installed wheel.
+              shutil.copytree(extracted_root / "tests", work / "tests")
+              shutil.copytree(extracted_root / "examples", work / "examples")
+              test_counts = {}
+              # Reject empty and skipped suites; optional tests must actually run.
+              runner = (
+                  "import json,sys,unittest; "
+                  "suite=unittest.defaultTestLoader.discover('tests',pattern=sys.argv[1]); "
+                  "r=unittest.TextTestRunner(verbosity=2).run(suite); "
+                  "print(json.dumps(dict(tests=r.testsRun,skipped=len(r.skipped),failures=len(r.failures),errors=len(r.errors)))); "
+                  "sys.exit(0 if r.wasSuccessful() and r.testsRun and not r.skipped else 1)"
+              )
+              for name in ("test_adapters.py", "test_agents.py", "test_pydantic.py", "test_restart.py", "test_policy.py"):
+                  result = subprocess.run([str(py), "-c", runner, name], cwd=work, env=clean_env,
+                                          stdout=subprocess.PIPE, text=True, check=True)
+                  test_counts[name] = json.loads(result.stdout.splitlines()[-1])
+              # Independently installed profiles must not rely on another optional extra.
+              profiles = {
+                  "server": "from recoverai.api import create_app",
+                  "langgraph": "from langgraph.checkpoint.sqlite import SqliteSaver; from recoverai.langgraph_adapter import invoke",
+                  "agents": "from agents import Runner; from recoverai.agents_adapter import run_agents",
+                  "pydantic": "from pydantic_ai import Agent; from recoverai.pydantic_adapter import run_pydantic",
+              }
+              for profile, probe in profiles.items():
+                  profile_env = work / ("profile-" + profile)
+                  venv.EnvBuilder(with_pip=True).create(profile_env)
+                  profile_py = profile_env / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+                  for args in (
+                      ("-m", "pip", "install", "-c", str(root / "constraints-ci.txt"), str(wheel) + "[" + profile + "]"),
+                      ("-m", "pip", "check"),
+                      ("-I", "-c", "from recoverai import RecoverAI; " + probe),
+                  ):
+                      subprocess.run([str(profile_py), *args], cwd=work, env=clean_env, check=True)
+              (root / "dist/platform-verification.json").write_text(json.dumps({
+                  "version": inventory["version"],
+                  "commit": os.environ["GITHUB_SHA"],
+                  "platform": sys.platform,
+                  "python": sys.version.split()[0],
+                  "runner_os": os.environ["RUNNER_OS"],
+                  "checks": ["source-wheel", "core-cli", "combined-extras", "pip-check", "api", "adapter-conformance", "native-restart", "recovery-policy"],
+                  "test_counts": test_counts,
+                  "isolated_profiles": list(profiles),
+                  "result": "passed"
+              }, indent=2), encoding="utf-8")
+      - name: Preserve platform verification artifacts (no publishing)
+        uses: actions/upload-artifact@v4
+        with:
+          name: recoverai-platform-${{ matrix.os }}-py${{ matrix.python }}
+          path: |
+            dist/*.whl
+            dist/*.tar.gz
+            dist/SHA256.json
+            dist/platform-verification.json
+          if-no-files-found: error
+          retention-days: 30

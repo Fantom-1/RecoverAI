@@ -255,3 +255,5 @@ a durable test action to verify that dispatched recovery is never automatically 
 Use the dashboard to mark a dispatched recovery unresolved and record a scoped operator attestation
 after inspecting native state and external effects. Closing a case does not stop a worker, verify
 automatically or enable retry. See the [reconciliation guide](docs/RECOVERY.md).
+
+Optional [Pydantic AI observation adapter](docs/PYDANTIC_AI.md): use `recoverai[pydantic]` and `await client.run_pydantic(agent, prompt)`. Native recovery remains LangGraph-only.

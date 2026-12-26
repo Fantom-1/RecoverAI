@@ -175,6 +175,36 @@ class TraceAPI(unittest.TestCase):
             params={"project_id":self.pid},json={"thread":"t","build":"r1"})
         self.assertEqual(response.status_code,409)
 
+    @unittest.skipUnless(importlib.util.find_spec("pydantic_ai"),"Install Pydantic AI extra")
+    def test_real_pydantic_adapter_ingestion(self):
+        import asyncio
+        from unittest.mock import patch
+        from pydantic_ai import Agent, models
+        from pydantic_ai.models.function import FunctionModel
+        from recoverai import RecoverAI
+        from recoverai.sdk import EventSink
+        async def fail(*args):
+            raise TimeoutError("PRIVATE_ERROR")
+        rows=[]
+        with patch.object(models,"ALLOW_MODEL_REQUESTS",False), patch.object(EventSink,"_send",side_effect=rows.append):
+            with RecoverAI(project=self.pid,token="k"*43,build="r1") as client:
+                with self.assertRaises(TimeoutError):
+                    asyncio.run(client.run_pydantic(Agent(FunctionModel(fail),instrument=False),"PRIVATE_INPUT"))
+        self.assertTrue(rows)
+        self.assertNotIn("PRIVATE",str(rows))
+        for row in rows:
+            self.assertEqual(self.post(row).status_code,201)
+        route=f"/api/executions/{rows[0]['execution_id']}"
+        params={"project_id":self.pid}
+        data=self.client.get(route,headers=self.owner,params=params).json()
+        self.assertEqual(data["graph"]["status"],"failed")
+        self.assertFalse(data["graph"]["recoverable"])
+        diagnosed=self.client.post(route+"/diagnose",headers=self.owner,params=params).json()
+        self.assertEqual(diagnosed["failure_type"],"TIMEOUT")
+        self.assertFalse(diagnosed["native_review_candidate"])
+        self.assertEqual(self.client.post(route+"/recovery-proposals",headers=self.owner,
+                    params=params,json={"thread":"t","build":"r1"}).status_code,409)
+
     def test_custom_adapter_cannot_register_native_recovery(self):
         from recoverai.adapters import adapter_session
         from recoverai.sdk import EventSink

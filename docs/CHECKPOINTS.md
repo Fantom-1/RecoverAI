@@ -226,7 +226,7 @@ RA-20 promoted at `677b66f` via [PR #7](https://github.com/Fantom-1/RecoverAI/pu
 [deployment](https://github.com/Fantom-1/RecoverAI/actions/runs/51758368342), and
 [audit](https://github.com/Fantom-1/RecoverAI/actions/runs/51758368343) passed.
 
-## RA-21 multi-provider assisted diagnosis (candidate)
+## RA-21 multi-provider assisted diagnosis (verified)
 
 [Issue #8](https://github.com/Fantom-1/RecoverAI/issues/8). Native REST adapters for
 Google Gemini, OpenAI and Anthropic, explicit owner consent, strict schema/evidence
@@ -235,4 +235,18 @@ dashboard provider selection. See [AI diagnosis setup and safety](AI_DIAGNOSIS.m
 Local tests use synthetic responses only. CI and live operator-authorized checks
 are distinct checkpoints; never claim real-provider quality from fixtures.
 
-Initial RA-21 candidate  36a0a4: [recovery CI](https://github.com/Fantom-1/RecoverAI/actions/runs/51759804998) passed Python suites and PostgreSQL but failed the browser provider-selector label lookup. Deployment and dependency audit passed. Fix-forward explicitly associates the label and select; promotion requires fresh browser evidence.
+Initial RA-21 candidate `036a0a4`: [recovery CI](https://github.com/Fantom-1/RecoverAI/actions/runs/51759804998) passed Python suites and PostgreSQL but failed the browser provider-selector label lookup. Deployment and dependency audit passed. Fix-forward explicitly associates the label and select; promotion requires fresh browser evidence.
+
+RA-21 promoted at `741d64e` via [PR #9](https://github.com/Fantom-1/RecoverAI/pull/9).
+The corrected [recovery matrix](https://github.com/Fantom-1/RecoverAI/actions/runs/51760245970),
+[deployment](https://github.com/Fantom-1/RecoverAI/actions/runs/51760246013) and
+[dependency audit](https://github.com/Fantom-1/RecoverAI/actions/runs/51760245947) passed.
+Live provider checks remain operator-opt-in and unverified.
+
+## RA-22 Pydantic AI observation adapter (candidate)
+
+[Issue #10](https://github.com/Fantom-1/RecoverAI/issues/10) and
+[adapter decision and scope](PYDANTIC_AI.md). Optional native iterator integration,
+aggregate response/tool stages, redacted observation, real offline SDK tests and
+explicit denial of replay. The local SDK package is absent; full CI is required
+to establish actual framework interoperability and dependency compatibility.

@@ -14,7 +14,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Resolve constrained runtime dependencies in isolation
-        run: python -m pip install --target /tmp/recoverai-audit-deps -c constraints-ci.txt -r requirements-api.txt -r requirements-dev.txt -r requirements-graph.txt -r requirements-agents.txt
+        run: python -m pip install --target /tmp/recoverai-audit-deps -c constraints-ci.txt -r requirements-api.txt -r requirements-dev.txt -r requirements-graph.txt -r requirements-agents.txt -r requirements-pydantic.txt
       - name: Audit the resolved dependency set
         run: |
           python -m pip install pip-audit==2.10.1

@@ -73,3 +73,6 @@ pycparser==3.12
 pyjwt==2.15.1
 python-multipart==0.0.37
 sse-starlette==4.0.1
+
+# RA-22 optional Pydantic AI candidate; resolved transitive pins follow audit.
+pydantic-ai-slim==2.84.0

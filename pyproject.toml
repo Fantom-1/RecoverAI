@@ -33,6 +33,7 @@ langgraph = [
     "langsmith==0.18.3",
 ]
 agents = ["openai-agents==0.30.0"]
+pydantic = ["pydantic-ai-slim==2.84.0"]
 dev = ["httpx==0.29.0", "httpx2==2.18.1"]
 
 [project.scripts]

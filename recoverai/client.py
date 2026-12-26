@@ -68,6 +68,21 @@ class RecoverAI:
             return await Runner.run(starting_agent,input,hooks=hooks,**kwargs)
         return await run_agents(self._sink,resolved,starting_agent,input,hooks=hooks,**kwargs)
 
+    async def run_pydantic(self, agent, prompt, *, build=None, **kwargs):
+        """Observe the public Pydantic AI graph iterator (optional extra)."""
+        resolved=identifier(build if build is not None else (self.settings.build or "dev"),
+                            "workflow build")
+        try:
+            from .pydantic_adapter import run_pydantic, drive
+        except ModuleNotFoundError as error:
+            if error.name in ("pydantic_ai","pydantic_graph"):
+                raise RuntimeError("Install the Pydantic AI extra: pip install recoverai[pydantic]") from None
+            raise
+        if self._sink.closed:
+            self._skip()
+            return await drive(agent,prompt,**kwargs)
+        return await run_pydantic(self._sink,resolved,agent,prompt,**kwargs)
+
     def adapter_session(self, *, framework="python", version="1", build=None):
         resolved=build if build is not None else (self.settings.build or "dev")
         return adapter_session(self._sink,framework=framework,version=version,build=resolved)

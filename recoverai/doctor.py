@@ -40,9 +40,10 @@ def get(settings,path,*,authenticated=False):
 def check(framework="python"):
     result={"configuration":"ok","collector":"not_checked","ingestion":"not_checked",
             "first_event_received":None,"framework":framework,"framework_status":"ok"}
-    if framework=="langgraph":
+    packages={"langgraph":"langgraph","openai-agents":"openai-agents","pydantic-ai":"pydantic-ai-slim"}
+    if framework in packages:
         try:
-            result["framework_version"]=version("langgraph")
+            result["framework_version"]=version(packages[framework])
         except PackageNotFoundError:
             result["framework_status"]="missing"
     try:
@@ -68,7 +69,7 @@ def check(framework="python"):
         return 1,result
     result["first_event_received"]=body["first_event_received"]
     if result["framework_status"]=="missing":
-        result["next_step"]="Install the LangGraph extra in the application's environment."
+        result["next_step"]="Install the selected framework extra in the application's environment."
         return 1,result
     result["next_step"]=("Connected; inspect executions in the dashboard." if result["first_event_received"]
         else "Connected; run your instrumented application to send the first event.")

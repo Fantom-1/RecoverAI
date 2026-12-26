@@ -26,7 +26,7 @@ def main():
     parser.add_argument("--database", help="Override the database configuration (prefer environment for secrets)")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
-    parser.add_argument("--framework",choices=["python","langgraph"],default="python",help="Framework to check with doctor")
+    parser.add_argument("--framework",choices=["python","langgraph","openai-agents","pydantic-ai"],default="python",help="Framework to check with doctor")
     parser.add_argument("--json",action="store_true",help="Output doctor results as JSON")
     parser.add_argument("--rotate-owner",help="Replace existing owner credential using trusted local database access (owner command only)")
     args = parser.parse_args()

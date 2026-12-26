@@ -226,7 +226,7 @@ RA-20 promoted at `677b66f` via [PR #7](https://github.com/Fantom-1/RecoverAI/pu
 [deployment](https://github.com/Fantom-1/RecoverAI/actions/runs/51758368342), and
 [audit](https://github.com/Fantom-1/RecoverAI/actions/runs/51758368343) passed.
 
-## RA-21 multi-provider assisted diagnosis (candidate)
+## RA-21 multi-provider assisted diagnosis (verified)
 
 [Issue #8](https://github.com/Fantom-1/RecoverAI/issues/8). Native REST adapters for
 Google Gemini, OpenAI and Anthropic, explicit owner consent, strict schema/evidence
@@ -235,4 +235,22 @@ dashboard provider selection. See [AI diagnosis setup and safety](AI_DIAGNOSIS.m
 Local tests use synthetic responses only. CI and live operator-authorized checks
 are distinct checkpoints; never claim real-provider quality from fixtures.
 
-Initial RA-21 candidate  36a0a4: [recovery CI](https://github.com/Fantom-1/RecoverAI/actions/runs/51759804998) passed Python suites and PostgreSQL but failed the browser provider-selector label lookup. Deployment and dependency audit passed. Fix-forward explicitly associates the label and select; promotion requires fresh browser evidence.
+Initial RA-21 candidate `036a0a4`: [recovery CI](https://github.com/Fantom-1/RecoverAI/actions/runs/51759804998) passed Python suites and PostgreSQL but failed the browser provider-selector label lookup. Deployment and dependency audit passed. Fix-forward explicitly associates the label and select; promotion requires fresh browser evidence.
+
+RA-21 promoted at `741d64e` via [PR #9](https://github.com/Fantom-1/RecoverAI/pull/9).
+The corrected [recovery matrix](https://github.com/Fantom-1/RecoverAI/actions/runs/51760245970),
+[deployment](https://github.com/Fantom-1/RecoverAI/actions/runs/51760246013) and
+[dependency audit](https://github.com/Fantom-1/RecoverAI/actions/runs/51760245947) passed.
+Live provider checks remain operator-opt-in and unverified.
+
+## RA-22 Pydantic AI observation adapter (candidate)
+
+[Issue #10](https://github.com/Fantom-1/RecoverAI/issues/10) and
+[adapter decision and scope](PYDANTIC_AI.md). Optional native iterator integration,
+aggregate response/tool stages, redacted observation, real offline SDK tests and
+explicit denial of replay. The local SDK package is absent; full CI is required
+to establish actual framework interoperability and dependency compatibility.
+
+Initial RA-22 candidate e5c531d: [strict audit](https://github.com/Fantom-1/RecoverAI/actions/runs/51950345125) passed, with MIT license metadata for the four new packages. [Recovery CI](https://github.com/Fantom-1/RecoverAI/actions/runs/51950345115) exposed a test setup incompatibility: the 2.84 Agent constructor does not accept instrument=False. Remove that argument; CI disables the OpenTelemetry SDK and test models prohibit hosted model requests. Pin the additional audited dependencies. Fresh verification required.
+
+RA-22 fix candidate 6cb2bd4: [deployment](https://github.com/Fantom-1/RecoverAI/actions/runs/51950714684) and [audit](https://github.com/Fantom-1/RecoverAI/actions/runs/51950714690) passed. The [recovery matrix](https://github.com/Fantom-1/RecoverAI/actions/runs/51950714686) reached real SDK execution; Python 3.12 passed 122/123 tests, with a handled-retry message fixture assumption failing. Correct the fixture to verify actual callback counts, model rounds, privacy and terminal integrity rather than requiring an SDK-specific message representation. All gates must rerun.

@@ -62,7 +62,7 @@ jobs:
               subprocess.run([str(cli), "--help"], cwd=work, env=clean_env, check=True)
               run("-m", "pip", "install", "-c", str(root / "constraints-ci.txt"), str(wheel) + "[server,langgraph,agents,pydantic,dev]")
               run("-m", "pip", "check")
-              run("-I", "-c", "from langgraph.checkpoint.sqlite import SqliteSaver; from agents import Runner; from pydantic_ai import Agent; from recoverai.api import create_app; from recoverai.storage import make_engine,migrate; from fastapi.testclient import TestClient; e=make_engine('sqlite://'); migrate(e); c=TestClient(create_app(e)); assert c.get('/').status_code==200; assert c.get('/health').status_code==200; c.close(); e.dispose()")
+              run("-I", "-c", "from langgraph.checkpoint.sqlite import SqliteSaver; from agents import Runner; from pydantic_ai import Agent; from recoverai.api import create_app; from recoverai.storage import make_engine,migrate; from fastapi.testclient import TestClient; e=make_engine('sqlite:///candidate.db'); migrate(e); c=TestClient(create_app(e)); assert c.get('/').status_code==200; assert c.get('/health').status_code==200; c.close(); e.dispose()")
               extracted = work / "source"
               with tarfile.open(source, "r:gz") as archive:
                   archive.extractall(extracted, filter="data")

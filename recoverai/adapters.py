@@ -8,6 +8,10 @@ from .config import identifier
 from .sdk import Trace
 
 
+class ToolFailureSignal(Exception):
+    """An observed tool lifecycle reports failure without a typed cause."""
+
+
 def failure(error):
     """Map recognized exceptions without exporting exception text or user data."""
     if isinstance(error, TimeoutError):
@@ -17,6 +21,8 @@ def failure(error):
         return {"error_class": "JSONDecodeError", "error_code": "INVALID_OUTPUT"}
     if isinstance(error, ConnectionError):
         return {"error_class": "ConnectionError", "error_code": "EXTERNAL_DEPENDENCY_ERROR"}
+    if isinstance(error, ToolFailureSignal):
+        return {"error_class": "ToolFailureSignal", "error_code": "TOOL_ERROR"}
     return {"error_class": "UnhandledError", "error_code": "UNKNOWN"}
 
 

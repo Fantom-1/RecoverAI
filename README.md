@@ -282,7 +282,7 @@ automatically or enable retry. See the [reconciliation guide](docs/RECOVERY.md).
 
 Optional [Pydantic AI observation adapter](docs/PYDANTIC_AI.md): use `recoverai[pydantic]` and `await client.run_pydantic(agent, prompt)`. Native recovery remains LangGraph-only.
 
-Optional [CrewAI observation adapter](docs/CREWAI.md): use `recoverai[crewai]` in a separate SDK environment and `client.run_crewai(crew, inputs={})` for supported synchronous sequential crews. Task-level observation only; native continuation is not supported.
+Optional [CrewAI observation adapter](docs/CREWAI.md): use `recoverai[crewai]` in a separate SDK environment and `client.run_crewai(crew, inputs={})` for supported synchronous sequential crews. Task, assigned-agent and tool-usage observation only; native continuation is not supported.
 
 ## Beta candidate distribution
 

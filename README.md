@@ -258,3 +258,9 @@ after inspecting native state and external effects. Closing a case does not stop
 automatically or enable retry. See the [reconciliation guide](docs/RECOVERY.md).
 
 Optional [Pydantic AI observation adapter](docs/PYDANTIC_AI.md): use `recoverai[pydantic]` and `await client.run_pydantic(agent, prompt)`. Native recovery remains LangGraph-only.
+
+## Beta candidate distribution
+
+See the [release checklist](docs/RELEASE.md) for versioned source and wheel
+builds, clean-install verification, recovery evidence and release holds.
+This candidate is not yet published to a package index.

@@ -250,3 +250,5 @@ Live provider checks remain operator-opt-in and unverified.
 aggregate response/tool stages, redacted observation, real offline SDK tests and
 explicit denial of replay. The local SDK package is absent; full CI is required
 to establish actual framework interoperability and dependency compatibility.
+
+Initial RA-22 candidate e5c531d: [strict audit](https://github.com/Fantom-1/RecoverAI/actions/runs/51950345125) passed, with MIT license metadata for the four new packages. [Recovery CI](https://github.com/Fantom-1/RecoverAI/actions/runs/51950345115) exposed a test setup incompatibility: the 2.84 Agent constructor does not accept instrument=False. Remove that argument; CI disables the OpenTelemetry SDK and test models prohibit hosted model requests. Pin the additional audited dependencies. Fresh verification required.

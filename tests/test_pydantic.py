@@ -45,7 +45,7 @@ class PydanticAdapter(unittest.IsolatedAsyncioTestCase):
 
     async def test_real_tool_and_result(self):
         calls=[]
-        agent=Agent(TestModel(custom_output_text="PRIVATE_FINAL"),instrument=False)
+        agent=Agent(TestModel(custom_output_text="PRIVATE_FINAL"))
         @agent.tool_plain
         async def private_tool():
             """Return a local value."""
@@ -75,7 +75,7 @@ class PydanticAdapter(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(any(isinstance(part,RetryPromptPart) for message in messages for part in message.parts))
                 return ModelResponse(parts=[ToolCallPart("lookup",{},tool_call_id="PRIVATE_3")])
             return ModelResponse(parts=[TextPart("PRIVATE_FINAL")])
-        agent=Agent(FunctionModel(model),instrument=False)
+        agent=Agent(FunctionModel(model))
         @agent.tool_plain
         async def lookup():
             """Perform a retryable local lookup."""
@@ -99,7 +99,7 @@ class PydanticAdapter(unittest.IsolatedAsyncioTestCase):
     async def test_real_model_failure(self):
         async def fail(*args):
             raise TimeoutError("PRIVATE_ERROR")
-        agent=Agent(FunctionModel(fail),instrument=False)
+        agent=Agent(FunctionModel(fail))
         _,rows,graph=await self.capture(agent,TimeoutError)
         self.assertTrue(graph["complete"])
         self.assertEqual(graph["status"],"failed")
@@ -107,7 +107,7 @@ class PydanticAdapter(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(diagnose(rows)["failure_type"],"TIMEOUT")
 
     async def test_real_tool_failure(self):
-        agent=Agent(TestModel(),instrument=False)
+        agent=Agent(TestModel())
         @agent.tool_plain
         async def private_tool():
             """Fail a local operation."""
@@ -123,7 +123,7 @@ class PydanticAdapter(unittest.IsolatedAsyncioTestCase):
             entered.set()
             await asyncio.Event().wait()
         rows=[]
-        agent=Agent(FunctionModel(wait),instrument=False)
+        agent=Agent(FunctionModel(wait))
         with patch.object(EventSink,"_send",side_effect=rows.append):
             with RecoverAI(project="project",token="k"*43) as client:
                 task=asyncio.create_task(client.run_pydantic(agent,"PRIVATE_INPUT"))
@@ -139,7 +139,7 @@ class PydanticAdapter(unittest.IsolatedAsyncioTestCase):
         client=RecoverAI(project="project",token="k"*43)
         self.assertTrue(client.close())
         calls=[]
-        agent=Agent(TestModel(custom_output_text="PRIVATE_FINAL"),instrument=False)
+        agent=Agent(TestModel(custom_output_text="PRIVATE_FINAL"))
         @agent.tool_plain
         def compute():
             """Return a local value."""

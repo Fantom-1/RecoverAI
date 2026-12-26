@@ -74,5 +74,8 @@ pyjwt==2.15.1
 python-multipart==0.0.37
 sse-starlette==4.0.1
 
-# RA-22 optional Pydantic AI candidate; resolved transitive pins follow audit.
+# RA-22 optional Pydantic AI audited resolved dependencies.
 pydantic-ai-slim==2.84.0
+pydantic-graph==2.84.0
+genai-prices==0.4.1
+logfire-api==6.3.0

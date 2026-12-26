@@ -57,7 +57,7 @@ the existing trusted LangGraph path.
 ## Verification
 
 The real SDK tests use TestModel and FunctionModel with ALLOW_MODEL_REQUESTS
-false, and instrumentation disabled. They exercise a successful tool call,
+false, and the CI OpenTelemetry SDK disabled. They exercise a successful tool call,
 actual failure in model and response stages, handled retries, multiple tool
 calls, cancellation, closed exporter and actual API ingestion/diagnosis.
 The optional package is absent in the local Windows checkout; these tests

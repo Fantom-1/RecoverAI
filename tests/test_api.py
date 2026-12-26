@@ -189,7 +189,7 @@ class TraceAPI(unittest.TestCase):
         with patch.object(models,"ALLOW_MODEL_REQUESTS",False), patch.object(EventSink,"_send",side_effect=rows.append):
             with RecoverAI(project=self.pid,token="k"*43,build="r1") as client:
                 with self.assertRaises(TimeoutError):
-                    asyncio.run(client.run_pydantic(Agent(FunctionModel(fail),instrument=False),"PRIVATE_INPUT"))
+                    asyncio.run(client.run_pydantic(Agent(FunctionModel(fail)),"PRIVATE_INPUT"))
         self.assertTrue(rows)
         self.assertNotIn("PRIVATE",str(rows))
         for row in rows:

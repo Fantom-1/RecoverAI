@@ -1,5 +1,8 @@
 """Safe first-run fixtures for the bundled observation adapters."""
 import asyncio
+import contextlib
+import os
+import sys
 import ipaddress
 import json
 from urllib.parse import urlsplit
@@ -94,6 +97,30 @@ async def _pydantic(client, fail):
     return int(result.output)
 
 
+def _crewai(client, fail):
+    # The CLI fixture has no external model or private application inputs.
+    from crewai import Agent, Crew, Task
+    from crewai.llms.base_llm import BaseLLM
+
+    class LocalModel(BaseLLM):
+        def call(self, *args, **kwargs):
+            return "Final Answer: 2"
+        def supports_function_calling(self):
+            return False
+
+    def callback(output):
+        _operation(fail)
+
+    model = LocalModel(model="local-demo", context_window_size=8192)
+    agent = Agent(role="Local demo", goal="Return 2", backstory="Local fixture",
+                  llm=model, allow_delegation=False, max_retry_limit=0)
+    task = Task(description="Return 2", expected_output="2", agent=agent, callback=callback)
+    crew = Crew(agents=[agent], tasks=[task], verbose=False, memory=False,
+                share_crew=False, tracing=False)
+    result = client.run_crewai(crew)
+    return int(result.raw)
+
+
 def run_demo(framework="python", fail=False):
     result = {"framework": framework, "requested_failure": fail,
               "status": "not_started", "delivery": None}
@@ -104,6 +131,12 @@ def run_demo(framework="python", fail=False):
         return 2, result
     if not _local(settings.url):
         result["next_step"] = "The demo requires a loopback collector."
+        return 2, result
+    if framework == "crewai" and any(os.environ.get(k, "").lower() != v for k, v in (
+            ("CREWAI_DISABLE_TELEMETRY", "true"), ("CREWAI_TRACING_ENABLED", "false"),
+            ("OTEL_SDK_DISABLED", "true"))):
+        result["next_step"] = ("Before the offline demo, set CREWAI_DISABLE_TELEMETRY=true, "
+                               "CREWAI_TRACING_ENABLED=false and OTEL_SDK_DISABLED=true.")
         return 2, result
     code, connection = check(framework)
     if code:
@@ -122,6 +155,10 @@ def run_demo(framework="python", fail=False):
                 value = asyncio.run(_agents(client, fail))
             elif framework == "pydantic-ai":
                 value = asyncio.run(_pydantic(client, fail))
+            elif framework == "crewai":
+                # Native console output must not corrupt the JSON result.
+                with contextlib.redirect_stdout(sys.stderr):
+                    value = _crewai(client, fail)
             else:
                 raise ValueError("Unknown demo framework")
             if value != 2 or fail:

@@ -63,7 +63,7 @@ recoverai demo --framework langgraph --fail
 ```
 
 The deliberate timeout exits with code 3. Substitute `python`, `langchain`, `openai-agents`
-or `pydantic-ai` for LangGraph, using the matching installation extra.
+or `pydantic-ai` for LangGraph, using the matching installation extra. CrewAI uses a separate SDK environment and explicit telemetry opt-out for its local demo; see the [CrewAI guide](docs/CREWAI.md).
 The demo requires a local loopback collector and no model key or source checkout.
 Inspect the result in the dashboard; the demo is observation-only and does
 not grant recovery authority. See [onboarding](docs/ONBOARDING.md).
@@ -281,6 +281,8 @@ after inspecting native state and external effects. Closing a case does not stop
 automatically or enable retry. See the [reconciliation guide](docs/RECOVERY.md).
 
 Optional [Pydantic AI observation adapter](docs/PYDANTIC_AI.md): use `recoverai[pydantic]` and `await client.run_pydantic(agent, prompt)`. Native recovery remains LangGraph-only.
+
+Optional [CrewAI observation adapter](docs/CREWAI.md): use `recoverai[crewai]` in a separate SDK environment and `client.run_crewai(crew, inputs={})` for supported synchronous sequential crews. Task-level observation only; native continuation is not supported.
 
 ## Beta candidate distribution
 

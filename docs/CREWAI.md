@@ -22,3 +22,11 @@ Initial scope is non-streaming, non-planning, synchronous sequential crews using
 CrewAI has its own telemetry and tracing configuration. For offline tests, set CREWAI_DISABLE_TELEMETRY=true, CREWAI_TRACING_ENABLED=false and OTEL_SDK_DISABLED=true before importing CrewAI; use local models and keep payload sharing disabled. RecoverAI does not silently change the application's telemetry policy.
 
 Before integration acceptance: real CrewAI execution, failure, callback cleanup, unrelated-run isolation, redaction, platform wheel installation and dependency audit must pass. Do not claim production compatibility until validated.
+
+## Collector and quickstart
+
+Create a CrewAI project using the dashboard and set its scoped SDK environment values. Check the connection using `recoverai doctor --framework crewai`. After setting the three telemetry opt-out variables above, try `recoverai demo --framework crewai` and `recoverai demo --framework crewai --fail`. Both use a deterministic local model; the second deliberately raises a task callback timeout. The collector runs in a separate environment.
+
+## Initial platform checkpoint
+
+Commit `59bb3fbb40221e111b62d594a46fb3a825a99e71` passed the six-platform wheel matrix (Python 3.12/3.13 on Linux, Windows and macOS) and strict isolated dependency audit. Three native execution tests per cell verified success, user listener preservation, failure propagation and closed-client pass-through. [Workflow evidence](https://github.com/Fantom-1/RecoverAI/actions/runs/51997836033). The dashboard and collector onboarding extension requires fresh CI; no release is authorized.

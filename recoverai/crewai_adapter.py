@@ -22,7 +22,8 @@ LIMIT = 8192
 
 def supported(crew, kwargs):
     # Unsupported native modes must run unmodified, without a fabricated trace.
-    return (isinstance(crew, Crew) and crew.process == Process.sequential
+    return (version("crewai") == "1.15.54"
+            and isinstance(crew, Crew) and crew.process == Process.sequential
             and not crew.stream and not crew.planning
             and kwargs.get("from_checkpoint") is None
             and all(type(task) is Task and not task.async_execution for task in crew.tasks)

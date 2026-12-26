@@ -58,3 +58,38 @@ jobs:
       - run: python -m pip install --target /tmp/crewai-audit -r requirements-crewai.txt
       - run: python -m pip install pip-audit==2.10.1
       - run: python -m pip_audit --strict --path /tmp/crewai-audit --progress-spinner off
+  collector:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip wheel --no-deps . -w dist
+      - run: python -m venv /tmp/crew-client
+      - run: /tmp/crew-client/bin/python -m pip install -r requirements-crewai.txt
+      - run: /tmp/crew-client/bin/python -m pip install --no-deps dist/*.whl
+      - run: /tmp/crew-client/bin/python -m pip check
+      - run: python -m pip install -c constraints-ci.txt -r requirements-dev.txt -r requirements-api.txt
+      - run: python -m pip install --no-deps dist/*.whl
+      - run: python -m pip check
+      - name: Real collector and isolated client
+        working-directory: /tmp
+        run: |
+          set -o pipefail
+          python "$GITHUB_WORKSPACE/tests/crewai_collector_smoke.py" /tmp/crew-client/bin/python | tee crewai-collector.json
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: crewai-collector-${{ matrix.python }}
+          path: /tmp/crewai-collector.json
+          if-no-files-found: warn
+          retention-days: 30

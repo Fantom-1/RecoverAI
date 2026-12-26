@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "recoverai"
-version = "0.1.0.dev1"
+version = "0.1.0b1"
 description = "Local-first agent execution observation and human-approved recovery"
 readme = "README.md"
 requires-python = ">=3.12"

@@ -269,3 +269,15 @@ loaded-run filtering, provider-aware onboarding and a node evidence inspector.
 See [dashboard contract and acceptance](DASHBOARD.md). Local SQLite API tests:
 13 passed, 2 optional SDK skips; OTLP: 5 passed; dashboard assets: 1 passed.
 CI must establish both database backends, browser workflow, packaging and strict audit.
+
+RA-23 was merged via [PR #14](https://github.com/Fantom-1/RecoverAI/pull/14).
+Candidate 15478a3 passed [recovery](https://github.com/Fantom-1/RecoverAI/actions/runs/51952613835),
+[deployment](https://github.com/Fantom-1/RecoverAI/actions/runs/51952613897) and
+[strict audit](https://github.com/Fantom-1/RecoverAI/actions/runs/51952613886).
+
+## RA-24 beta distribution candidate
+
+[Issue #12](https://github.com/Fantom-1/RecoverAI/issues/12).
+Version 0.1.0b1, source archive and wheel built from source, artifact
+hashes and isolated installation gates. See [release checklist](RELEASE.md).
+Candidate only; public release and security reporting remain explicit holds.

@@ -1,0 +1,67 @@
+name: Beta distribution candidate
+on: [push, pull_request]
+permissions:
+  contents: read
+env:
+  LANGSMITH_TRACING: 'false'
+  LANGCHAIN_TRACING_V2: 'false'
+  OTEL_SDK_DISABLED: 'true'
+  OPENAI_AGENTS_DISABLE_TRACING: '1'
+jobs:
+  distribution:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Build source archive and wheel from source archive
+        run: |
+          python -m pip install setuptools==80.9.0 wheel==0.45.1
+          python -c "from setuptools.build_meta import build_sdist; build_sdist('dist')"
+          python -m pip wheel --no-deps --no-build-isolation dist/recoverai-*.tar.gz -w dist
+          python scripts/verify_distribution.py dist > dist/SHA256.json
+      - name: Smoke test clean dependency-free SDK and server install
+        run: |
+          python -m venv /tmp/recoverai-candidate
+          py=/tmp/recoverai-candidate/bin/python
+          wheel=$(realpath dist/*.whl)
+          constraints=$(realpath constraints-ci.txt)
+          cd /tmp
+          "$py" -m pip install --no-deps "$wheel"
+          "$py" -I -c "from recoverai import RecoverAI; from importlib.metadata import version; assert version('recoverai') == '0.1.0b1'"
+          /tmp/recoverai-candidate/bin/recoverai --help
+          "$py" -m pip install -c "$constraints" "$wheel[server,langgraph]" httpx==0.29.0
+          "$py" -m pip check
+          "$py" -I -c "from recoverai.api import create_app; from recoverai.storage import make_engine,migrate; from fastapi.testclient import TestClient; e=make_engine('sqlite:////tmp/candidate.db'); migrate(e); c=TestClient(create_app(e)); assert c.get('/').status_code==200; assert c.get('/health').status_code==200"
+      - name: Record and verify synthetic recovery proof from distributed source
+        run: |
+          mkdir /tmp/recoverai-example
+          tar -xzf dist/recoverai-*.tar.gz -C /tmp/recoverai-example --strip-components=1
+          cp -r /tmp/recoverai-example/examples /tmp/recoverai-example/benchmarks /tmp/recoverai-example/tests /tmp/recoverai-candidate/
+          cd /tmp/recoverai-candidate
+          py=./bin/python
+          "$py" -m unittest discover -s tests -p test_restart.py -v
+          "$py" -m examples.restart start /tmp/candidate-demo > "$GITHUB_WORKSPACE/dist/recovery-demo.txt"
+          printf 'APPROVE\n' | "$py" -m examples.restart resume /tmp/candidate-demo >> "$GITHUB_WORKSPACE/dist/recovery-demo.txt"
+          printf 'APPROVE\n' | "$py" -m examples.restart resume /tmp/candidate-demo >> "$GITHUB_WORKSPACE/dist/recovery-demo.txt"
+          "$py" -m benchmarks.evaluate --output "$GITHUB_WORKSPACE/dist/evaluation.json"
+      - name: Preserve candidate artifacts for review (no publishing)
+        uses: actions/upload-artifact@v4
+        with:
+          name: recoverai-beta-candidate-py${{ matrix.python }}
+          path: |
+            dist/*.whl
+            dist/*.tar.gz
+            dist/SHA256.json
+            dist/recovery-demo.txt
+            dist/evaluation.json
+          if-no-files-found: error
+          retention-days: 14

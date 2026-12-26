@@ -1,0 +1,9 @@
+include LICENSE README.md CONTRIBUTING.md SECURITY.md constraints-ci.txt
+include requirements-*.txt
+include Dockerfile compose.yaml compose.postgres.yaml .dockerignore
+recursive-include docs *.md *.json
+recursive-include contracts *.json
+recursive-include examples *.py
+recursive-include benchmarks *.py
+recursive-include tests *.py
+recursive-include scripts *.py
